@@ -1,0 +1,164 @@
+---
+title: "Extending nmacontrib to new models"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Extending nmacontrib to new models}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+Here we show how to use `nmacontrib` with other network meta-analysis models. The package already works with fits from `netmeta`, `metafor`, `multinma` and `gemtc`. For any other model there are two options. For a one-off analysis, you can pass a plain list straight to `contrib()` and `hat_matrix()`. Otherwise, you can write an S3 method `nma_weights(x, ...)` for your model class. See `vignette("intro")` for how `contrib()` and `hat_matrix()` work once you have a fit.
+
+## A plain list
+The simplest option is a plain list, so you don't need to define a class or method. Here we build the contrasts with `contrast_matrix()`, give the weights at the point estimate, and add `weight_draws()` to get intervals from posterior or bootstrap draws:
+
+```{r quickstart}
+library(nmacontrib)
+
+X <- contrast_matrix(from = c("A", "A", "B"), to = c("B", "C", "C"))
+v <- c(0.2, 0.3, 0.25)^2
+w_fn <- function(tau) 1 / (v + tau^2)
+tau_draws <- seq(0.05, 0.4, length.out = 200)
+
+res <- list(
+  X = X,
+  weights = w_fn(median(tau_draws)),
+  study = c("s1", "s2", "s3"),
+  interval_weights = weight_draws(w_fn, tau_draws)
+)
+
+contrib(res)
+contrib(res, by = "study")
+contrib(res, interval = TRUE)
+hat_matrix(res)
+```
+
+## What `nma_weights()` returns
+An `nma_weights(x, ...)` method, or a plain list passed to `contrib()` or `hat_matrix()`, has up to four named fields. `X` and `weights` are required, and `study` and `interval_weights` are optional.
+
+- `X`: a contrast matrix with uniquely named treatment columns, where each row has one `-1`, one `+1`, and zeros elsewhere. `contrast_matrix(from, to)` will build one for you, with `+1` for `to` and `-1` for `from`.
+- `weights`: the weights for the rows of `X` at the point estimate. This is either a numeric vector of length `nrow(X)` or a symmetric `nrow(X)` by `nrow(X)` precision matrix.
+- `study`: study labels for the rows of `X`. These are needed for `contrib(by = "study")`, which also needs vector weights.
+- `interval_weights`: what `contrib(interval = TRUE)` uses. This is either a plain list of weight vectors or matrices, one for each draw, or something from `weight_draws()` or `weight_grid()` that calculates them as needed.
+
+If you just have fixed weights and don't need intervals, `list(X = X, weights = w)` is enough.
+
+### Draws or a grid?
+How `contrib(interval = TRUE)` summarizes the intervals depends on what is in `interval_weights`:
+
+- A plain list of weights, `list(w1, w2, ...)`, with one weight vector or precision matrix per draw. If there are more than `n_draws` (500 by default) we thin them, and then report quantiles at `(1 - level) / 2` and `(1 + level) / 2` for each entry.
+- `weight_draws(fn, samples)`, with a weight function `fn(theta)` and parameter draws `samples`. The draws can be a vector or list with one element per draw, or a data frame or matrix with one row per draw. We thin `samples` to `n_draws`, call `fn(theta)` for each draw, and report quantiles as above.
+- `weight_grid(fn, region)`, with `fn(theta)` and a function `region(level)` that returns `c(lower, upper)`. We spread `n_draws` points (50 by default) evenly over that interval, call `fn(theta)` at each, and report the range of the contributions including the point estimate.
+
+## A frequentist model
+For a frequentist model, the uncertainty in $\tau$ usually comes from a confidence interval like the one from `q_profile()`, so we use `weight_grid()`. The interval below is wide since our toy triangle only has one degree of freedom for heterogeneity:
+
+```{r frequentist-fit}
+fit <- structure(
+  list(
+    from = c("A", "A", "B"),
+    to = c("B", "C", "C"),
+    y = c(0.8, 0.2, 0.5),
+    se = c(0.2, 0.3, 0.25),
+    study = c("s1", "s2", "s3"),
+    tau = 0.4
+  ),
+  class = "my_fit"
+)
+
+nma_weights.my_fit <- function(x, ...) {
+  X <- contrast_matrix(from = x$from, to = x$to)
+  v <- x$se^2
+  w_fn <- function(tau) 1 / (v + tau^2)
+  list(
+    X = X,
+    weights = w_fn(x$tau),
+    study = x$study,
+    interval_weights = weight_grid(
+      w_fn,
+      function(level) q_profile(x$y, design = X, weights = w_fn, level = level)
+    )
+  )
+}
+```
+
+R finds methods defined in the global environment on its own. When the method is defined somewhere else, like inside a function or when knitting this vignette, we need to register it with `.S3method()`:
+
+```{r frequentist-register}
+.S3method("nma_weights", "my_fit")
+
+contrib(fit)
+contrib(fit, interval = TRUE)
+```
+
+## Models whose weights vary with more than $\tau$
+In non-Gaussian models, like binomial-logit or Poisson-log models, the working weights change across posterior draws of the linear predictor too. Here you can give `weight_draws()` a weight function `fn(theta)` that takes all the parameters it needs, along with your draws. `contrib()` only calls `fn(theta)` when it needs the weights, one draw at a time.
+
+If your model already has the weights for each draw, you can just pass them as a plain list in `interval_weights`:
+
+```{r working-fit}
+working <- structure(
+  list(
+    X = contrast_matrix(c("A", "A", "B"), c("B", "C", "C")),
+    w = c(2, 3, 1),
+    study = c("s1", "s2", "s3"),
+    draws = list(c(1, 3, 2), c(2, 3, 1), c(3, 2, 1))
+  ),
+  class = "working_fit"
+)
+
+nma_weights.working_fit <- function(x, ...) {
+  list(X = x$X, weights = x$w, study = x$study, interval_weights = x$draws)
+}
+
+.S3method("nma_weights", "working_fit")
+contrib(working, interval = TRUE)
+```
+
+If your model gives a precision matrix instead of a weight vector, for example from the covariances of multi-arm contrasts, or doesn't have `study` labels, `hat_matrix()` and `contrib(by = "edge")` will still work. Only `contrib(by = "study")` needs vector weights and `study`.
+
+## Multi-arm studies and `contrib(by = "study")`
+When your model has multi-arm studies with a block-diagonal covariance matrix `V` for the contrasts, `pairwise_weights(X, V, study, tau = 0)` uses the method of Rücker (2012) to turn them into pairwise contrasts with vector weights, which `contrib(by = "study")` can use:
+
+```{r multiarm}
+X_ma <- contrast_matrix(from = c("A", "A", "B"), to = c("B", "C", "C"))
+V_ma <- rbind(
+  c(0.20, 0.08, 0.00),
+  c(0.08, 0.25, 0.00),
+  c(0.00, 0.00, 0.15)
+)
+study_ma <- c("s1", "s1", "s2")
+
+res_ma <- pairwise_weights(X_ma, V_ma, study_ma, tau = 0.1)
+contrib(res_ma, by = "study")
+```
+
+The new `X` and `study` don't depend on `tau`, so we can add intervals with `weight_draws()` or `weight_grid()`:
+
+```{r multiarm-intervals}
+res_ma$interval_weights <- weight_draws(
+  function(tau) pairwise_weights(X_ma, V_ma, study_ma, tau)$weights,
+  seq(0.05, 0.3, length.out = 50)
+)
+contrib(res_ma, by = "study", interval = TRUE)
+```
+
+## Registering methods in a package
+To add support for your model class in another R package without depending on `nmacontrib`:
+
+1. Add `nmacontrib` to `Suggests` in `DESCRIPTION`.
+2. Export your method with roxygen2's delayed S3 registration tag:
+
+```r
+#' @exportS3Method nmacontrib::nma_weights
+nma_weights.my_fit <- function(x, ...) {
+  ...
+}
+```

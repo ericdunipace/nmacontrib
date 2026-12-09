@@ -1,0 +1,96 @@
+---
+title: "Using nmacontrib with netmeta"
+output: rmarkdown::html_vignette
+bibliography: references.bib
+vignette: >
+  %\VignetteIndexEntry{Using nmacontrib with netmeta}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+Here we show what is specific to using `nmacontrib` with `netmeta` [@netmeta]: fitting the model, where the uncertainty in $\tau$ comes from, which fits are supported, and how our results compare to `netmeta`'s own functions. See `vignette("intro")` for more on contribution matrices in general. Everything there works the same way on the fit below.
+
+## Fitting a `netmeta` model
+The `netmeta` package offers a frequentist method for calculating estimates for NMA models. It allows both fixed effects models (called "common" by the package) and random effects models ("random"). Here we only consider random effects models since uncertainty in the contributions comes from uncertainty in $\tau$.
+
+The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information.
+
+```{r setup, message = FALSE}
+library(nmacontrib)
+library(netmeta)
+
+data("parkinsons_nma")
+
+# Convert arm-level data to pairwise contrasts (mean difference)
+contrasts <- meta::pairwise(
+  treat = treatment, mean = mean, sd = sd, n = n,
+  studlab = study, data = parkinsons_nma, sm = "MD"
+)
+
+# Fit the network meta-analysis, with placebo as reference
+nma <- netmeta(contrasts, reference.group = "Placebo")
+nma
+```
+
+The contributions use the random effects weights at the estimated $\tau$:
+
+```{r}
+contrib(nma)[, 1:3]
+```
+
+## Where the uncertainty in $\tau$ comes from
+For `netmeta` fits, `contrib(interval = TRUE)` uses a Q-profile confidence interval for $\tau$ [@viechtbauer2007]. Like most of these methods, it treats the study standard errors as known. We can get the interval itself with `q_profile()`:
+
+```{r}
+q_profile(nma, level = 0.95)
+```
+
+We then calculate the contributions on a grid of `n_draws` values of $\tau$ across this interval (50 by default), plus the estimate of $\tau$, and report the range. This is an approximation to joint confidence bounds. Since we only look at the grid points we could miss extremes in between, so increasing `n_draws` will help if that is a concern.
+
+```{r}
+format(contrib(nma, interval = TRUE, n_draws = 100))[, 1:3]
+```
+
+Here $\tau$ is estimated as 0, so the point estimates are the common effect contributions, and the interval for $\tau$ goes from 0 to about 1.06. Each point estimate therefore sits at one end of its interval. The other end tells us how far that contribution could move if the heterogeneity were as large as the data allow. Some contributions go up as $\tau$ grows and others go down. More generally, whenever the interval for $\tau$ includes 0 the range includes the common effect contributions, even if $\tau$ itself is not estimated as 0.
+
+## Supported fits
+- Standard inverse-variance `netmeta()` fits. We don't support `netcomb`, `discomb` or `netmetabin` fits.
+- A fit with `common = TRUE` and `random = FALSE` uses the common effect weights ($\tau = 0$). There are no intervals since there is no uncertainty in $\tau$.
+- A fit with `tau.preset` also has no intervals, since $\tau$ was fixed rather than estimated.
+
+## Comparison with `netmeta`
+### Contributions
+At the estimated $\tau$, our contributions match those from `netmeta::netcontrib(method = "randomwalk")` [@davies2022]:
+
+```{r}
+cm <- contrib(nma)
+nc <- netmeta::netcontrib(nma, method = "randomwalk")$random
+# netmeta orders the columns differently, so match them by name
+all.equal(unclass(cm), nc[rownames(cm), colnames(cm)], check.attributes = FALSE)
+```
+
+### Hat matrix
+If we multiply the direct estimates by the hat matrix we should get back `netmeta`'s network estimates. We check this for two comparisons:
+
+```{r}
+comps <- rbind(
+  c("Placebo", "Cabergoline"),
+  c("Placebo", "Pramipexole")
+)
+b <- contrast_matrix(comps[, 1], comps[, 2])
+
+H <- hat_matrix(nma, comparisons = b)
+ours    <- drop(H %*% nma$TE)
+theirs  <- nma$TE.random[cbind(comps[, 2], comps[, 1])]
+cbind(ours, theirs)
+all.equal(ours, theirs, check.attributes = FALSE)
+```
+
+## References

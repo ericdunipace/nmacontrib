@@ -1,0 +1,146 @@
+---
+title: "netmeta"
+output: rmarkdown::html_vignette
+bibliography: references.bib
+vignette: >
+  %\VignetteIndexEntry{netmeta}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+The package `netcontrib` calculates contribution matrices from network meta-analysis (NMA) fits with uncertainty over `tau` values. Here we show methods for the package `netmeta`. See `vignette("intro")` for what these numbers mean.
+
+## The example network
+The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information.
+
+```{r setup}
+library(nmacontrib)
+
+data("parkinsons_nma")
+```
+
+
+## Fitting a `netmeta` model
+The `netmeta` package offers a frequentist method for calculating estimates for NMA models. It allows both fixed effects models (denoted "common") by the package or random effects models (denoted "random"). Here we only consider random effects models as they are the method by which we calculate uncertainty. 
+
+```{r netmeta_fit}
+library(netmeta)
+
+# Convert arm-level data to pairwise contrasts (mean difference)
+contrasts <- meta::pairwise(
+  treat = treatment, mean = mean, sd = sd, n = n,
+  studlab = study, data = parkinsons_nma, sm = "MD"
+)
+
+# Fit the network meta-analysis, with placebo as reference
+nma <- netmeta(contrasts, reference.group = "Placebo")
+nma
+```
+
+## Calculate contribution matrices as usual
+A natural first place to start for contribution matrices is at the edge level. This is the level on which networks are constructed typically and the level at which the contribution concepts were first described. There are several ways of constructing them but here we use the random-walk method of @davies2022.
+```{r}
+cm <- contrib(nma)
+cm[,1:3]
+```
+
+We can see that the entries from this subset are all between 0 and 1, as we would expect.
+
+## Contributions by study
+A natural companion to contributions by edges, are contributions by study. With assessments of NMA quality, we often want to know which studies are going into an estimate as well
+```{r}
+cm_by_study <- contrib(nma, by = "study")
+cm_by_study
+```
+
+Note that entries sum to 1 across rows.
+
+## Uncertainty from heterogeneity
+The main contribution of this package is the ability to get uncertainty in contribution matrices through uncertainty in $\tau$. 
+
+```{r}
+cm_uncert <- contrib(nma, interval = TRUE, level = 0.95)
+head(cm_uncert)
+```
+
+## Focusing on certain comparisons
+If we are not interested in the full contribution matrix, we can instead focus on specific comparisons. Say we are only interested in the Cabergoline-Placebo contrast and the Pramipexole-Placebo contrast.
+```{r}
+# one row per comparison: "from" treatment, then "to" treatment
+comps <- rbind(
+  c("Placebo", "Cabergoline"),
+  c("Placebo", "Pramipexole")
+)
+b <- matrix(
+  0, nrow(comps), length(nma$trts),
+  dimnames = list(paste(comps[, 1], comps[, 2], sep = ":"), nma$trts)
+)
+b[cbind(seq_len(nrow(comps)), match(comps[, 1], nma$trts))] <- -1
+b[cbind(seq_len(nrow(comps)), match(comps[, 2], nma$trts))] <- 1
+b
+```
+We can do the contribution along edges of these specific  comparisons by passing `b` to the `contrib()` function:
+```{r}
+# matrix by edges
+contrib(nma, comparisons = b)[,1:3]
+```
+
+We can also get contributions for these comparisons by study
+```{r}
+# matrix by studies
+contrib(nma, comparisons = b, by = "study")[,1:3]
+```
+
+or by edges with uncertainty:
+```{r}
+# matrix by edge with uncertainty
+format(contrib(nma, comparisons = b, interval = TRUE))[, 1:3]
+```
+
+We only show the first 3 columns to make printing more reasonable.
+
+## Hat matrix
+The hat matrix serves several functions. We again rely on our specific comparisons `b` to avoid printing a large hat matrix.
+```{r}
+H <- hat_matrix(nma, comparisons = b)
+```
+
+First, it's a good check that our implementation works:
+```{r}
+test_weights    <- drop(H %*% nma$TE)
+netmeta_weights <- nma$TE.random[cbind(comps[, 2], comps[, 1])]
+cbind(test_weights, netmeta_weights)
+```
+and to check, we expect `all.equal()` to be true
+```{r}
+all.equal(test_weights, netmeta_weights, check.attributes = FALSE)
+```
+
+We can see the raw weights prior to the contribution step
+```{r}
+H[1,]
+```
+
+We can also see leverages for the individual studies:
+```{r}
+diag(hat_matrix(nma))
+```
+
+
+## Notes for this package
+This package matches `netmeta::netcontrib(method = "randomwalk")` as one would hope. 
+```{r}
+nc <- netmeta::netcontrib(nma, method = "randomwalk")$random
+all.equal(unclass(cm), nc, check.attributes = FALSE)
+```
+
+However, by utilizing the uncertainty in `tau`, the heterogeneity parameter in a random effects model, we can get corresponding uncertainty in our contribution matrix entries.
+
+## References

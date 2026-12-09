@@ -1,0 +1,128 @@
+---
+title: "Using nmacontrib with metafor"
+output: rmarkdown::html_vignette
+bibliography: references.bib
+vignette: >
+  %\VignetteIndexEntry{Using nmacontrib with metafor}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+Here we show what is specific to using `nmacontrib` with `metafor` [@metafor]: setting up the data and model, where the uncertainty in $\tau$ comes from, which models are supported, and how our results compare to `netmeta`. See `vignette("intro")` for more on contribution matrices in general. Everything there works the same way on the fit below.
+
+## Preparing the data
+`metafor::rma.mv()` fits an NMA as a multivariate meta-regression on contrast-level data. Each study gives its contrasts against one baseline arm along with their variance-covariance matrix. In a multi-arm study the contrasts share the baseline, so they are correlated through it.
+
+The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information. Our data are arm-level, so first we build the contrasts and their covariance matrix `V`. Each treatment gets a dummy column, coded `-1` for the baseline and `+1` for the other arm.
+
+```{r setup, message = FALSE}
+library(nmacontrib)
+library(metafor)
+
+data("parkinsons_nma")
+
+trts <- unique(parkinsons_nma$treatment)
+blocks <- lapply(split(parkinsons_nma, parkinsons_nma$study), function(s) {
+  base <- s[1, ]
+  rest <- s[-1, ]
+  dummies <- matrix(0, nrow(rest), length(trts), dimnames = list(NULL, trts))
+  dummies[, base$treatment] <- -1
+  dummies[cbind(seq_len(nrow(rest)), match(rest$treatment, trts))] <- 1
+  # contrasts sharing a baseline covary by the baseline's variance
+  V <- matrix(base$se^2, nrow(rest), nrow(rest))
+  diag(V) <- base$se^2 + rest$se^2
+  list(
+    data = data.frame(
+      study = rest$study,
+      comp = paste(base$treatment, rest$treatment, sep = "-"),
+      yi = rest$mean - base$mean,
+      dummies,
+      check.names = FALSE
+    ),
+    V = V
+  )
+})
+dat <- do.call(rbind, lapply(blocks, `[[`, "data"))
+V <- bldiag(lapply(blocks, `[[`, "V"))
+dat
+```
+
+## Fitting a `metafor` model
+The model has a coefficient for each treatment except the reference (here placebo) and no intercept. The random term `~ comp | study` with `rho = 1/2` gives the usual random effects NMA model, where every comparison has the same heterogeneity variance $\tau^2$.
+
+```{r fit}
+fit <- rma.mv(
+  yi, V,
+  mods = ~ Bromocriptine + Cabergoline + Pramipexole + Ropinirole - 1,
+  random = ~ comp | study, rho = 1 / 2,
+  data = dat
+)
+fit
+```
+
+The contributions use the weights at the estimated $\tau$. Since `rma.mv()` leaves the reference treatment out of the model matrix, it shows up as `"reference"` in the labels:
+
+```{r}
+contrib(fit)[, 1:3]
+```
+
+## Where the uncertainty in $\tau$ comes from
+For `rma.mv()` fits, `contrib(interval = TRUE)` uses the profile likelihood confidence interval for $\tau$ from `metafor`:
+
+```{r}
+confint(fit, tau2 = 1)
+```
+
+Here the REML estimate of $\tau$ is 0, right at the boundary, but the interval goes up to about 0.8. Like with `netmeta`, we calculate the contributions on a grid of `n_draws` values across this interval (50 by default), plus the estimate of $\tau$, and report the range. Again, this approximates joint confidence bounds and could miss extremes between the grid points.
+
+```{r}
+format(contrib(fit, interval = TRUE))[, 1:3]
+```
+
+Because $\tau$ is estimated as 0, the point estimates are the fixed effect contributions and each one is at an end of its interval. That is expected, since the interval doesn't have to be centred on the estimate. The other end shows where the contribution would be with $\tau$ near the top of its interval, around 0.8.
+
+## Supported models
+- Random-effects models of the form `rma.mv(yi, V, mods = ~ B + C + ... - 1, random = ~ comp | study, rho = 1/2)`, with the default `struct = "CS"`, and the corresponding fixed-effect model without `random`.
+- Each study's contrasts need to share one baseline arm, coded `-1` for the baseline and `+1` for the treatment, in dummy columns with no intercept or other moderators.
+- `V` can't have covariances between studies. We don't support known correlation matrices (`R`) or custom weights (`W`).
+- A fixed effect fit, or one with $\tau^2$ fixed, has no intervals.
+
+## Comparison with `netmeta`
+At the same $\tau$, this is the same model that `netmeta` fits, so the contributions should match. We refit with `netmeta` using the `metafor` estimate of $\tau$. The labels are different ("reference" for placebo, and the treatments can be in a different order within a comparison), so we put both into the same form before comparing.
+
+```{r, message = FALSE}
+library(netmeta)
+
+contrasts <- meta::pairwise(
+  treat = treatment, mean = mean, sd = sd, n = n,
+  studlab = study, data = parkinsons_nma, sm = "MD"
+)
+nma <- netmeta(contrasts, reference.group = "Placebo", tau.preset = sqrt(fit$tau2))
+
+# "reference:Bromocriptine" and "Bromocriptine:Placebo" both become
+# "Bromocriptine:Placebo"
+relabel <- function(x) {
+  x <- unclass(x)
+  dimnames(x) <- lapply(dimnames(x), function(labs) {
+    parts <- strsplit(sub("reference", "Placebo", labs), ":")
+    vapply(parts, function(p) paste(sort(p), collapse = ":"), "")
+  })
+  x
+}
+cm_metafor <- relabel(contrib(fit))
+cm_netmeta <- relabel(contrib(nma))
+all.equal(
+  cm_metafor,
+  cm_netmeta[rownames(cm_metafor), colnames(cm_metafor)],
+  check.attributes = FALSE
+)
+```
+
+## References

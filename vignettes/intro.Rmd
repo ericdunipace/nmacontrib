@@ -1,0 +1,155 @@
+---
+title: "Getting started with nmacontrib"
+output: rmarkdown::html_vignette
+bibliography: references.bib
+vignette: >
+  %\VignetteIndexEntry{Getting started with nmacontrib}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>"
+)
+```
+
+The package `nmacontrib` calculates contribution matrices from network meta-analysis (NMA) fits, along with uncertainty coming from the heterogeneity parameter $\tau$. Here we go through the main functions using a `netmeta` fit. They work the same way for fits from `multinma`, `gemtc` and `metafor`, and each of those has its own vignette on fitting the model and what is different about it:
+
+- `vignette("netmeta")`
+- `vignette("multinma")`
+- `vignette("gemtc")`
+- `vignette("metafor")`
+
+To learn how you can extend the method for your own package, see `vignette("extending")`.
+
+## What a contribution matrix is
+Contribution matrices are a somewhat poorly defined concept because contribution can mean various things---the weights that give you the parameter estimates, the contribution of the study to the Fisher information. However, in many Frequentist analyses, the contribution is assessed in terms of the *hat* matrix, that is the matrix that generates predictions given outcome data, $y$.
+
+### From linear regression to NMA
+In linear regression (OLS) with design variables $X$, observations we desire predictions for $B$, and outcome $y$, the hat matrix is typically
+$$ H_{OLS} = B(X^\top X)^{-1} X^\top, $$
+with predictions $\hat{y}_{OLS} = H_{OLS}y$. In a generalized least squares (GLS), we may have a weight matrix $W_{GLS}$ that denotes the inverse of covariance between units or some other way of weighting observations. The hat matrix then takes on these weights like so:
+$$ H_{GLS} = B(X^\top W_{GLS} X)^{-1} X^\top W_{GLS}.$$
+
+In NMA, this matrix, denoted by $H$ without a subscript, is generated similarly but with some changes that we will note. First, in frequentist contrast-based NMA, we typically consider the variance-covariance between arms in studies as fixed. For a two arm study $k$, its entry of $W$ is the inverse of the observed variance, $1/v_k$, for the given contrast. For a multi-arm study with more than two arms, $l$, its entry of $W$ is the corresponding matrix inverse $(V_l)^{-1}$. The columns of $B$ are then denoting which treatments are being compared with each row being a separate comparison. The treatment of interest in a row typically has a $+1$ in its cell, the reference treatment has $-1$, while all other entries are $0$. $X$ is then the observed contrasts in individual studies. The final hat matrix is then
+$$ H = B(X^\top W X)^{-1} X^\top W, $$
+with entries on each row $i$ describing how to weight the data, $y$, to generate the treatment effect of interest. It's important to note that entries of $H$ can be negative and do not necessarily sum to 1. 
+
+## From raw hats to contributions
+There are several ways to turn hats into contributions and this package chooses the random-walk method of @davies2022. Their key idea is to treat the entries of $H$ as markers of potential flow and thus assign comparisons a contribution percentage by how much of the total flow goes along their particular path [@rucker2012]. The idea to use the hat matrix as a measure of contribution first came from @papakonstantinou2018. One nice feature is that the contribution matrices sum to 1 across rows.
+
+## The example network
+The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information.
+
+```{r setup}
+library(nmacontrib)
+
+data("parkinsons_nma")
+```
+
+We fit a random-effects model with `netmeta`, with placebo as the reference treatment [@netmeta]. See `vignette("netmeta")` for details on this step.
+
+```{r fit, message = FALSE}
+library(netmeta)
+
+contrasts <- meta::pairwise(
+  treat = treatment, mean = mean, sd = sd, n = n,
+  studlab = study, data = parkinsons_nma, sm = "MD"
+)
+nma <- netmeta(contrasts, reference.group = "Placebo")
+```
+
+## Contributions by edge
+A natural first place to start for contribution matrices is at the edge level. This is the level on which networks are typically constructed and the level at which the contribution concepts were first described.
+
+```{r}
+cm <- contrib(nma)
+cm[, 1:3]
+rowSums(cm)
+```
+
+We only show the first 3 columns here. All the entries are between 0 and 1 and each row sums to 1.
+
+## Contributions by study
+A natural companion to contributions by edge are contributions by study. When looking at the quality of an NMA, we often want to know which studies are going into an estimate as well.
+
+```{r}
+cm_by_study <- contrib(nma, by = "study")
+cm_by_study
+```
+
+Again, entries sum to 1 across rows.
+
+## Uncertainty from heterogeneity
+The main contribution of this package is the ability to get uncertainty in contribution matrices through uncertainty in $\tau$.
+
+```{r}
+cm_uncert <- contrib(nma, interval = TRUE, level = 0.95)
+cm_uncert
+```
+
+`cm_uncert` is stored as a data frame with one row for each comparison and source, which `as.data.frame()` will give you. `as.matrix()` turns it back into a comparison by source matrix of the point estimates (or the `"lower"` or `"upper"` limits), and `format()` gives the printed table as a character matrix, which is useful when we only want to show a few columns:
+
+```{r}
+head(as.data.frame(cm_uncert))
+as.matrix(cm_uncert)[, 1:2]
+as.matrix(cm_uncert, "upper")[, 1:2]
+format(cm_uncert)[, 1:2]
+```
+
+We can also plot our contribution matrices:
+
+```{r}
+plot(cm)
+plot(cm_uncert)
+```
+
+Where the interval for $\tau$ comes from depends on the package used to fit the model. For `netmeta` we use a Q-profile interval, for `metafor` the profile likelihood, and for `multinma` and `gemtc` the posterior draws. The vignettes for each package go into more detail.
+
+## Focusing on certain comparisons
+If we are not interested in the full contribution matrix, we can instead focus on specific comparisons by giving `comparisons` a character vector of `"from:to"` labels. `contrast_matrix()` can also build these as a contrast matrix. Say we are only interested in the Cabergoline-Placebo and Pramipexole-Placebo comparisons:
+
+```{r}
+comps <- c("Placebo:Cabergoline", "Placebo:Pramipexole")
+```
+
+This works with all of the options above. By edge:
+
+```{r}
+contrib(nma, comparisons = comps)[, 1:3]
+```
+
+by study:
+
+```{r}
+contrib(nma, comparisons = comps, by = "study")[, 1:3]
+```
+
+or by edge with uncertainty:
+
+```{r}
+format(contrib(nma, comparisons = comps, interval = TRUE))[, 1:3]
+```
+
+## The hat matrix
+The contributions are calculated from the hat matrix, which maps the direct estimates to the network estimates. We can get it with `hat_matrix()`, again just for `comps` so it is smaller.
+
+```{r}
+H <- hat_matrix(nma, comparisons = comps)
+```
+
+These are the raw weights, before they get turned into contributions:
+
+```{r}
+H[1, ]
+```
+
+If we leave out `comparisons`, the diagonal of the hat matrix gives the leverage of each row of the pairwise data, i.e. each study comparison:
+
+```{r}
+diag(hat_matrix(nma))
+```
+
+## References

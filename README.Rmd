@@ -1,0 +1,53 @@
+---
+output: github_document
+---
+
+<!-- README.md is generated from README.Rmd. Please edit that file -->
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.path = "man/figures/README-",
+  out.width = "100%"
+)
+```
+
+# nmacontrib
+
+<!-- badges: start -->
+<!-- badges: end -->
+
+`nmacontrib` calculates random-walk evidence contributions (Davies et al., 2022)
+and hat matrices for network meta-analysis models, along with uncertainty
+intervals that come from uncertainty in the heterogeneity parameter $\tau$.
+
+It works with fits from `netmeta`, `metafor::rma.mv()`, `multinma` and
+`gemtc`, and other models can be added by writing an `nma_weights()` method.
+
+## Installation
+
+You can install the development version of `nmacontrib` with:
+
+```r
+pak::pak("ericdunipace/nmacontrib")
+```
+
+## Example
+
+```{r example}
+library(nmacontrib)
+
+contrasts <- meta::pairwise(
+  treat = treatment, mean = mean, sd = sd, n = n,
+  studlab = study, data = parkinsons_nma, sm = "MD"
+)
+fit <- netmeta::netmeta(contrasts, reference.group = "Placebo")
+
+# Direct-comparison and study-level contributions
+contrib(fit)
+contrib(fit, by = "study")
+
+# Uncertainty intervals over the Q-profile confidence interval for tau
+contrib(fit, interval = TRUE)
+```

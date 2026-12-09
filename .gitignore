@@ -1,0 +1,14 @@
+.Rproj.user
+inst/doc
+.vscode
+.DS_Store
+*.Rcheck/
+src/*.o
+src/*.so
+src/*.dll
+dev/
+Rplots.pdf
+.Rhistory
+.RData
+.httr-oauth
+.quarto

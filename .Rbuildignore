@@ -1,0 +1,12 @@
+^nmacontrib\.Rproj$
+^\.Rproj\.user$
+^LICENSE\.md$
+^data-raw$
+^\.vscode$
+^plans$
+^dev$
+^vignettes/.*\.orig$
+^README\.Rmd$
+^vignettes/_scratch-.*$
+^Rplots\.pdf$
+^\.github$

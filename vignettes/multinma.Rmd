@@ -1,0 +1,254 @@
+---
+title: "Using nmacontrib with multinma"
+output: rmarkdown::html_vignette
+bibliography: references.bib
+vignette: >
+  %\VignetteIndexEntry{Using nmacontrib with multinma}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+
+
+Here we show what is specific to using `nmacontrib` with `multinma` [@multinma]: fitting the model, where the uncertainty in $\tau$ comes from, how the priors enter the weights, and which models are supported. See `vignette("intro")` for more on contribution matrices in general. Everything there works the same way on the fit below.
+
+## Fitting a `multinma` model
+`multinma` fits Bayesian NMA models using Stan [@multinma;@carpenter2017]. We can only calculate contributions for normal likelihoods with an identity link on aggregate data, so continuous outcomes like mean differences.
+
+The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information. We set up the arm-level data with `set_agd_arm()`, with placebo as the reference treatment.
+
+
+``` r
+library(nmacontrib)
+library(multinma)
+
+data("parkinsons_nma")
+
+network <- set_agd_arm(
+  parkinsons_nma,
+  study = study,
+  trt = treatment,
+  y = mean,
+  se = se,
+  trt_ref = "Placebo"
+)
+```
+
+Then we fit a random effects model with vague normal priors on the study intercepts and treatment effects and a half-normal prior on $\tau$:
+
+
+``` r
+fit <- nma(
+  network,
+  trt_effects = "random",
+  prior_intercept = normal(scale = 100),
+  prior_trt = normal(scale = 100),
+  prior_het = half_normal(scale = 5),
+  adapt_delta = 0.99,
+  seed = 1,
+  refresh = 0
+)
+#> Warning: There were 2 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
+```
+
+The contributions use the weights at the posterior median of $\tau$:
+
+
+``` r
+contrib(fit)[, 1:3]
+#>                           Placebo:Bromocriptine Placebo:Cabergoline
+#> Placebo:Bromocriptine                     0.332               0.000
+#> Placebo:Cabergoline                       0.166               0.000
+#> Placebo:Pramipexole                       0.029               0.000
+#> Placebo:Ropinirole                        0.127               0.000
+#> Bromocriptine:Cabergoline                 0.000               0.000
+#> Bromocriptine:Pramipexole                 0.137               0.000
+#> Bromocriptine:Ropinirole                  0.039               0.000
+#> Cabergoline:Pramipexole                   0.091               0.000
+#> Cabergoline:Ropinirole                    0.026               0.000
+#> Pramipexole:Ropinirole                    0.065               0.000
+#>                           Bromocriptine:Cabergoline
+#> Placebo:Bromocriptine                         0.000
+#> Placebo:Cabergoline                           0.389
+#> Placebo:Pramipexole                           0.000
+#> Placebo:Ropinirole                            0.000
+#> Bromocriptine:Cabergoline                     1.000
+#> Bromocriptine:Pramipexole                     0.000
+#> Bromocriptine:Ropinirole                      0.000
+#> Cabergoline:Pramipexole                       0.372
+#> Cabergoline:Ropinirole                        0.471
+#> Pramipexole:Ropinirole                        0.000
+```
+
+## Where the uncertainty in $\tau$ comes from
+For Bayesian fits, the uncertainty in $\tau$ is just its posterior distribution:
+
+
+``` r
+summary(fit, pars = "tau")
+#>     mean   sd 2.5%  25%  50%  75% 97.5% Bulk_ESS Tail_ESS Rhat
+#> tau 0.41 0.46 0.01 0.12 0.27 0.52  1.68      689      543 1.01
+```
+
+To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the contribution at the posterior median of $\tau$, so it doesn't have to fall inside its interval.
+
+
+``` r
+format(contrib(fit, interval = TRUE))[, 1:3]
+#>                           Placebo:Bromocriptine Placebo:Cabergoline
+#> Placebo:Bromocriptine         0.33 (0.32, 0.36)   0.00 (0.00, 0.00)
+#> Placebo:Cabergoline           0.17 (0.16, 0.18)   0.00 (0.00, 0.00)
+#> Placebo:Pramipexole           0.03 (0.02, 0.05)   0.00 (0.00, 0.00)
+#> Placebo:Ropinirole            0.13 (0.12, 0.13)   0.00 (0.00, 0.00)
+#> Bromocriptine:Cabergoline     0.00 (0.00, 0.00)   0.00 (0.00, 0.00)
+#> Bromocriptine:Pramipexole     0.14 (0.13, 0.14)   0.00 (0.00, 0.00)
+#> Bromocriptine:Ropinirole      0.04 (0.03, 0.06)   0.00 (0.00, 0.00)
+#> Cabergoline:Pramipexole       0.09 (0.09, 0.09)   0.00 (0.00, 0.00)
+#> Cabergoline:Ropinirole        0.03 (0.02, 0.04)   0.00 (0.00, 0.00)
+#> Pramipexole:Ropinirole        0.07 (0.05, 0.07)   0.00 (0.00, 0.00)
+#>                           Bromocriptine:Cabergoline
+#> Placebo:Bromocriptine             0.00 (0.00, 0.00)
+#> Placebo:Cabergoline               0.39 (0.39, 0.39)
+#> Placebo:Pramipexole               0.00 (0.00, 0.00)
+#> Placebo:Ropinirole                0.00 (0.00, 0.00)
+#> Bromocriptine:Cabergoline         1.00 (1.00, 1.00)
+#> Bromocriptine:Pramipexole         0.00 (0.00, 0.00)
+#> Bromocriptine:Ropinirole          0.00 (0.00, 0.00)
+#> Cabergoline:Pramipexole           0.37 (0.37, 0.39)
+#> Cabergoline:Ropinirole            0.47 (0.46, 0.47)
+#> Pramipexole:Ropinirole            0.00 (0.00, 0.00)
+```
+
+## How priors enter the weights
+`multinma` has separate priors for the study intercepts (`prior_intercept`), the treatment effects (`prior_trt`) and the heterogeneity (`prior_het`). They each enter the weights differently:
+
+- The intercept for each arm-level study is its mean on the reference treatment (here placebo). For a given $\tau$ we integrate out the study intercepts and random effects, so a normal `prior_intercept` is handled exactly. Because the intercept is on the reference treatment, studies without a reference arm still contribute to the reference edges. That's why `Placebo:Cabergoline` shows up in `contrib(fit)` above even though no trial compared placebo and cabergoline directly.
+- A normal `prior_trt` works like pseudo-data comparing each treatment to the reference, with no $\tau^2$ added. With `by = "study"` these show up as `prior_trt[<treatment>]`.
+- `flat()` priors don't add anything to the weights.
+- `prior_het` only comes in through the posterior draws of $\tau$.
+
+With the vague priors above, the treatment priors contribute almost nothing. Here is the largest contribution each prior makes to any comparison:
+
+
+``` r
+cm_study <- contrib(fit, by = "study")
+priors <- grep("^prior_", colnames(cm_study))
+signif(apply(unclass(cm_study)[, priors], 2, max), 2)
+#> prior_trt[Bromocriptine]   prior_trt[Cabergoline]   prior_trt[Pramipexole] 
+#>                  2.7e-05                  3.5e-05                  1.5e-05 
+#>    prior_trt[Ropinirole] 
+#>                  2.8e-05
+```
+
+With an informative treatment prior, we can see them contribute:
+
+
+``` r
+fit_inf <- nma(
+  network,
+  trt_effects = "random",
+  prior_intercept = normal(scale = 100),
+  prior_trt = normal(scale = 1),
+  prior_het = half_normal(scale = 5),
+  adapt_delta = 0.99,
+  seed = 1,
+  refresh = 0
+)
+#> Warning: There were 2 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
+```
+
+
+``` r
+cm_inf <- contrib(fit_inf, by = "study")
+round(cm_inf[, grep("^prior_", colnames(cm_inf))], 3)
+#>                           prior_trt[Bromocriptine] prior_trt[Cabergoline]
+#> Placebo:Bromocriptine                        0.161                  0.075
+#> Placebo:Cabergoline                          0.075                  0.211
+#> Placebo:Pramipexole                          0.012                  0.008
+#> Placebo:Ropinirole                           0.055                  0.034
+#> Bromocriptine:Cabergoline                    0.006                  0.025
+#> Bromocriptine:Pramipexole                    0.068                  0.042
+#> Bromocriptine:Ropinirole                     0.025                  0.016
+#> Cabergoline:Pramipexole                      0.042                  0.094
+#> Cabergoline:Ropinirole                       0.013                  0.054
+#> Pramipexole:Ropinirole                       0.029                  0.020
+#>                           prior_trt[Pramipexole] prior_trt[Ropinirole]
+#> Placebo:Bromocriptine                      0.012                 0.055
+#> Placebo:Cabergoline                        0.008                 0.034
+#> Placebo:Pramipexole                        0.130                 0.006
+#> Placebo:Ropinirole                         0.006                 0.183
+#> Bromocriptine:Cabergoline                  0.001                 0.003
+#> Bromocriptine:Pramipexole                  0.043                 0.031
+#> Bromocriptine:Ropinirole                   0.003                 0.030
+#> Cabergoline:Pramipexole                    0.037                 0.021
+#> Cabergoline:Ropinirole                     0.001                 0.032
+#> Pramipexole:Ropinirole                     0.049                 0.083
+```
+
+We can think of them as pseudo-studies comparing each treatment to the reference. With stronger priors, we are essentially saying that these unobserved studies have more effective observations. Typically, priors are quite vague in NMA, though there can be reasons to make them stronger when there is substantial prior information.
+
+## Supported models
+- Consistency models (`consistency = "consistency"`) with a normal likelihood and identity link on aggregate data.
+- Arm-level data (`set_agd_arm()`), contrast-level data (`set_agd_contrast()`), or a mix of the two. We don't support individual patient data, regression terms or class effects.
+- Normal and flat priors for `prior_intercept` and `prior_trt`, but not Student-$t$ or Cauchy priors.
+- A fixed effect model (`trt_effects = "fixed"`) uses $\tau = 0$, so there are no intervals.
+
+## Comparison with `netmeta`
+With `flat()` priors on the intercepts and treatment effects, no prior information goes into the weights, so the contributions should match `netmeta` at the same $\tau$. Here we use the posterior median.
+
+
+``` r
+fit_flat <- nma(
+  network,
+  trt_effects = "random",
+  prior_intercept = flat(),
+  prior_trt = flat(),
+  prior_het = half_normal(scale = 5),
+  adapt_delta = 0.99,
+  seed = 1,
+  refresh = 0
+)
+#> Warning: There were 3 divergent transitions after warmup. See
+#> https://mc-stan.org/misc/warnings.html#divergent-transitions-after-warmup
+#> to find out why this is a problem and how to eliminate them.
+#> Warning: Examine the pairs() plot to diagnose sampling problems
+```
+
+
+``` r
+library(netmeta)
+
+tau_med <- median(as.numeric(as.array(fit_flat, pars = "tau")))
+
+contrasts <- meta::pairwise(
+  treat = treatment, mean = mean, sd = sd, n = n,
+  studlab = study, data = parkinsons_nma, sm = "MD"
+)
+fit_netmeta <- netmeta(contrasts, reference.group = "Placebo", tau.preset = tau_med)
+
+# Put comparison and edge labels in a common order before comparing
+relabel <- function(x) {
+  x <- unclass(x)
+  dimnames(x) <- lapply(dimnames(x), function(labs) {
+    parts <- strsplit(labs, ":")
+    vapply(parts, function(p) paste(sort(p), collapse = ":"), "")
+  })
+  x
+}
+cm_multinma <- relabel(contrib(fit_flat))
+cm_netmeta  <- relabel(contrib(fit_netmeta))
+all.equal(
+  cm_multinma,
+  cm_netmeta[rownames(cm_multinma), colnames(cm_multinma)],
+  check.attributes = FALSE
+)
+#> [1] TRUE
+```
+
+## References

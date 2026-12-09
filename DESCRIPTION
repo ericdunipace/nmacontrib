@@ -1,0 +1,34 @@
+Package: nmacontrib
+Title: Random-Walk Evidence Contributions for Network Meta-Analysis
+Version: 0.0.0.9000
+Authors@R: 
+    person("Eric", "Dunipace", ,  "edunipace@post.harvard.edu", role = c("aut", "cre"))
+Description: Calculates random-walk evidence contributions and hat matrices for
+    network meta-analysis models, including 'netmeta', 'multinma', 'gemtc',
+    and 'metafor' fits, with optional uncertainty intervals over heterogeneity.
+License: GPL (>= 3)
+Depends: R (>= 4.1.0)
+Imports:
+    checkmate,
+    cli,
+    igraph,
+    rlang,
+    stats,
+    utils
+Suggests:
+    gemtc,
+    ggplot2,
+    knitr,
+    meta,
+    metafor,
+    multinma,
+    netmeta,
+    rjags,
+    rmarkdown,
+    testthat (>= 3.0.0)
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0
+LazyData: true
+VignetteBuilder: knitr
+Config/testthat/edition: 3
