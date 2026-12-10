@@ -21,9 +21,11 @@ jobs:
         config:
           - {os: macos-latest,   r: 'release'}
           - {os: windows-latest, r: 'release'}
-          - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,   r: 'release'}
-          - {os: ubuntu-latest,   r: 'oldrel-1'}
+          # Ubuntu's apt JAGS is 4.3.x, but CRAN rjags >= 5 needs JAGS 5,
+          # so pin the last JAGS-4-compatible rjags on Linux only.
+          - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release', extra-packages: 'rjags@4-18'}
+          - {os: ubuntu-latest,   r: 'release', extra-packages: 'rjags@4-18'}
+          - {os: ubuntu-latest,   r: 'oldrel-1', extra-packages: 'rjags@4-18'}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -41,7 +43,7 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck ${{ matrix.config.extra-packages }}
           needs: check
 
       - uses: r-lib/actions/check-r-package@v2
