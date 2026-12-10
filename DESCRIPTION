@@ -1,7 +1,7 @@
 Package: nmacontrib
 Title: Random-Walk Evidence Contributions for Network Meta-Analysis
 Version: 0.1.0
-Date: 2026-12-09
+Date: 2026-12-10
 Authors@R: 
     person("Eric", "Dunipace", ,  "edunipace@post.harvard.edu", role = c("aut", "cre"))
 Description: Calculates random-walk evidence contributions

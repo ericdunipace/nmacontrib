@@ -23,13 +23,19 @@ jobs:
           - {os: windows-latest, r: 'release'}
           # Ubuntu's apt JAGS is 4.3.x, but CRAN rjags >= 5 needs JAGS 5,
           # so pin the last JAGS-4-compatible rjags on Linux only.
-          - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release', extra-packages: 'rjags@4-18'}
-          - {os: ubuntu-latest,   r: 'release', extra-packages: 'rjags@4-18'}
-          - {os: ubuntu-latest,   r: 'oldrel-1', extra-packages: 'rjags@4-18'}
+          # multinma has no Linux binary and fails to compile against
+          # RcppEigen 0.5.x (Eigen 5), so pin the last 0.3.x RcppEigen too.
+          - {os: ubuntu-latest,   r: 'release', extra-packages: 'rjags@4-18 RcppEigen@0.3.4.0.2'}
+          # multinma and netmeta (via Rhdf5lib) have no Linux binaries and take
+          # a long time to compile, so devel/oldrel install only hard deps plus
+          # the test/vignette tooling. Suggests-dependent tests and vignettes skip.
+          - {os: ubuntu-latest,   r: 'devel', http-user-agent: 'release', lean: true}
+          - {os: ubuntu-latest,   r: 'oldrel-1', lean: true}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      _R_CHECK_FORCE_SUGGESTS_: ${{ matrix.config.lean && 'false' || 'true' }}
 
     steps:
       - uses: actions/checkout@v6
@@ -43,8 +49,14 @@ jobs:
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck ${{ matrix.config.extra-packages }}
+          extra-packages: >-
+            any::rcmdcheck ${{ matrix.config.extra-packages }}
+            ${{ matrix.config.lean && 'any::testthat any::knitr any::rmarkdown' || '' }}
+          dependencies: ${{ matrix.config.lean && '"hard"' || '"all"' }}
           needs: check
+          # Save the package cache even if the check fails, so slow source
+          # builds are not repeated on the next run.
+          cache: always
 
       - uses: r-lib/actions/check-r-package@v2
         with:

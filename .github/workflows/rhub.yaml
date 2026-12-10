@@ -60,8 +60,33 @@ jobs:
         with:
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
+      # CRAN rjags >= 5 needs JAGS 5. Fedora has no JAGS package, so build
+      # JAGS 5 from source there and use current rjags. Ubuntu's apt JAGS is
+      # 4.3.x, so pin rjags 4-18 there instead. On all Linux images multinma
+      # compiles from source and fails against RcppEigen 0.5.x (Eigen 5), so
+      # pin the last 0.3.x RcppEigen as well.
+      - name: Set up JAGS
+        id: jags
+        shell: bash
+        run: |
+          if [ -f /etc/fedora-release ]; then
+            dnf install -y gcc-c++ gcc-gfortran make lapack-devel blas-devel pkgconf curl tar gzip
+            curl -fsSL -o /tmp/JAGS-5.0.2.tar.gz \
+              https://downloads.sourceforge.net/project/mcmc-jags/JAGS/5.x/Source/JAGS-5.0.2.tar.gz
+            tar -xzf /tmp/JAGS-5.0.2.tar.gz -C /tmp
+            cd /tmp/JAGS-5.0.2
+            ./configure --prefix=/usr --libdir=/usr/lib64
+            make -j"$(nproc)"
+            make install
+            ldconfig
+            pkg-config --modversion jags
+            echo "pin=RcppEigen@0.3.4.0.2" >> "$GITHUB_OUTPUT"
+          else
+            echo "pin=rjags@4-18 RcppEigen@0.3.4.0.2" >> "$GITHUB_OUTPUT"
+          fi
       - uses: r-hub/actions/setup-deps@v1
         with:
+          extra-packages: any::rcmdcheck ${{ steps.jags.outputs.pin }}
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
       - uses: r-hub/actions/run-check@v1
@@ -91,6 +116,9 @@ jobs:
           job-config: ${{ matrix.config.job-config }}
       - uses: r-hub/actions/setup-deps@v1
         with:
+          # Linux JAGS is 4.3.x; CRAN rjags >= 5 needs JAGS 5, so pin rjags 4-18 there.
+          # multinma fails to compile from source against RcppEigen 0.5.x; pin 0.3.x.
+          extra-packages: any::rcmdcheck ${{ runner.os == 'Linux' && 'rjags@4-18 RcppEigen@0.3.4.0.2' || '' }}
           job-config: ${{ matrix.config.job-config }}
           token: ${{ secrets.RHUB_TOKEN }}
       - uses: r-hub/actions/run-check@v1
