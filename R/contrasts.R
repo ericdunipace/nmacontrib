@@ -105,6 +105,12 @@ edge_labels <- function(X) {
 # unnamed matrices are matched positionally.
 check_targets <- function(comparisons, x, arg = "comparisons", call = parent.frame()) {
   if (is.character(comparisons)) {
+    if (!is.null(dim(comparisons))) {
+      cli::cli_abort(
+        "{.arg {arg}} must be a contrast matrix or a character vector of {.code \"from:to\"} labels.",
+        call = call
+      )
+    }
     checkmate::check_character(comparisons, min.len = 1, any.missing = FALSE) |>
       check_arg(arg, call = call)
     x_cols <- colnames(x)

@@ -91,9 +91,11 @@ check_weights <- function(x, n) {
   if (is.matrix(x)) {
     res <- checkmate::check_matrix(x, mode = "numeric", nrows = n, ncols = n, any.missing = FALSE)
     if (!isTRUE(res)) return(res)
+    if (any(!is.finite(x))) return("Must contain only finite values")
     if (!isSymmetric(unname(x))) return("Must be a symmetric matrix")
     return(TRUE)
   }
+  if (!is.null(dim(x))) return("Must be a vector or matrix")
   checkmate::check_numeric(x, len = n, finite = TRUE, any.missing = FALSE)
 }
 

@@ -9,9 +9,11 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
+has_metafor <- requireNamespace("metafor", quietly = TRUE)
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>",
+  eval = has_metafor
 )
 ```
 
@@ -97,7 +99,7 @@ Because $\tau$ is estimated as 0, the point estimates are the fixed effect contr
 ## Comparison with `netmeta`
 At the same $\tau$, this is the same model that `netmeta` fits, so the contributions should match. We refit with `netmeta` using the `metafor` estimate of $\tau$. The labels are different ("reference" for placebo, and the treatments can be in a different order within a comparison), so we put both into the same form before comparing.
 
-```{r, message = FALSE}
+```{r, message = FALSE, eval = has_metafor && requireNamespace("netmeta", quietly = TRUE) && requireNamespace("meta", quietly = TRUE)}
 library(netmeta)
 
 contrasts <- meta::pairwise(

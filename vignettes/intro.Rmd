@@ -9,9 +9,12 @@ vignette: >
 ---
 
 ```{r, include = FALSE}
+has_netmeta <- requireNamespace("netmeta", quietly = TRUE) &&
+  requireNamespace("meta", quietly = TRUE)
 knitr::opts_chunk$set(
   collapse = TRUE,
-  comment = "#>"
+  comment = "#>",
+  eval = has_netmeta
 )
 ```
 
@@ -101,7 +104,7 @@ format(cm_uncert)[, 1:2]
 
 We can also plot our contribution matrices:
 
-```{r}
+```{r, eval = has_netmeta && requireNamespace("ggplot2", quietly = TRUE)}
 plot(cm)
 plot(cm_uncert)
 ```
