@@ -53,7 +53,7 @@ fit <- nma(
 )
 ```
 
-The contributions use the weights at the posterior median of $\tau$:
+The point estimate of each contribution is its posterior mean. `contrib()` calculates the contributions at each of `n_draws` posterior draws of $\tau$ (500 by default) and averages them, so even a call without `interval = TRUE` evaluates all of those draws:
 
 ```{r}
 contrib(fit)[, 1:3]
@@ -66,7 +66,7 @@ For Bayesian fits, the uncertainty in $\tau$ is just its posterior distribution:
 summary(fit, pars = "tau")
 ```
 
-To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the contribution at the posterior median of $\tau$, so it doesn't have to fall inside its interval.
+To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the posterior mean of the contributions over the same draws. Every draw's rows sum to 1, so the rows of the mean do too.
 
 ```{r}
 format(contrib(fit, interval = TRUE))[, 1:3]
@@ -117,7 +117,7 @@ We can think of them as pseudo-studies comparing each treatment to the reference
 - A fixed effect model (`trt_effects = "fixed"`) uses $\tau = 0$, so there are no intervals.
 
 ## Comparison with `netmeta`
-With `flat()` priors on the intercepts and treatment effects, no prior information goes into the weights, so the contributions should match `netmeta` at the same $\tau$. Here we use the posterior median.
+With `flat()` priors on the intercepts and treatment effects, no prior information goes into the weights, so the contributions at a single value of $\tau$ should match `netmeta` at the same $\tau$. Here we use the posterior median. `contrib(fit)` averages over the posterior draws, so for this check we take the weights at the posterior median from `nma_weights()` and drop the draws.
 
 ```{r flat, results = "hide", message = FALSE}
 fit_flat <- nma(
@@ -152,7 +152,9 @@ relabel <- function(x) {
   })
   x
 }
-cm_multinma <- relabel(contrib(fit_flat))
+# Contributions at the posterior median of tau, not the posterior mean
+e <- nma_weights(fit_flat)
+cm_multinma <- relabel(contrib(list(X = e$X, weights = e$weights)))
 cm_netmeta  <- relabel(contrib(fit_netmeta))
 all.equal(
   cm_multinma,

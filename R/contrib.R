@@ -25,8 +25,9 @@
 #' @param interval If `TRUE`, return intervals that reflect uncertainty in the
 #'   weights.
 #' @param level Confidence or credible level.
-#' @param n_draws Number of draws or grid points for the intervals. Defaults to
-#'   500 for posterior draws and 50 for a grid.
+#' @param n_draws Number of draws or grid points for the intervals, and the
+#'   number of posterior draws the posterior-mean estimate averages over.
+#'   Defaults to 500 for posterior draws and 50 for a grid.
 #' @returns A matrix of class `nma_contrib` with one row per comparison and one
 #'   column per edge or study. With `interval = TRUE`, a data frame of class
 #'   `nma_contrib_interval` with columns `comparison`, `source`, `estimate`,
@@ -37,8 +38,12 @@
 #' fits we take the range of the contributions over a grid of `tau` values
 #' across its confidence interval, plus the estimate. For `multinma` and
 #' `gemtc` fits we take pointwise quantiles over posterior draws of `tau`, and
-#' the point estimate uses the posterior median. See the vignette for each
-#' model.
+#' the point estimate is the posterior mean of the contributions over the same
+#' draws, so it is calculated from the draws even when `interval = FALSE`.
+#' Every draw's rows sum to 1, so the mean's rows do too. The mean usually
+#' falls inside its credible interval, but this isn't guaranteed, for example
+#' for an edge that is missing from almost every draw. See [weight_draws()]
+#' for other fits, and the vignette for each model.
 #' @section Supported models:
 #' * [netmeta::netmeta()]: `vignette("netmeta", package = "nmacontrib")`
 #' * [metafor::rma.mv()]: `vignette("metafor", package = "nmacontrib")`
@@ -120,10 +125,13 @@ contrib.default <- function(
   if (by == "study" && is.null(e$study)) {
     cli::cli_abort("{.code by = \"study\"} needs {.field study} labels from {.fn nma_weights}.")
   }
-  if (interval) {
-    if (is.null(e$interval_weights)) {
-      cli::cli_abort("Intervals are not available for this fit: it has no {.field interval_weights}.")
-    }
+  # Posterior draws summarize to their mean, so the estimate comes from the
+  # draws and the plug-in weights aren't used.
+  use_mean <- inherits(e$interval_weights, "nma_weight_draws") && identical(e$interval_weights[["point"]], "mean")
+  if (interval && is.null(e$interval_weights)) {
+    cli::cli_abort("Intervals are not available for this fit: it has no {.field interval_weights}.")
+  }
+  if (interval || use_mean) {
     spec <- resolve_interval_weights(e$interval_weights, level = level, n_draws = n_draws, call = call)
   }
 
@@ -133,9 +141,11 @@ contrib.default <- function(
   # the network once and only redo it for draws where the edges change.
   adj <- edge_weight_matrix(e$X, e$weights) > 0
   net <- list(adj = adj, component = components(adj))
-  estimate <- contrib_with_weights(e$weights, e$X, comparisons, e$study, by, quad, net, call = call)
-  if (!interval) {
-    return(estimate)
+  if (!use_mean) {
+    estimate <- contrib_with_weights(e$weights, e$X, comparisons, e$study, by, quad, net, call = call)
+    if (!interval) {
+      return(estimate)
+    }
   }
 
   thetas <- spec$thetas
@@ -145,19 +155,31 @@ contrib.default <- function(
   })
 
   # An edge whose weight is 0 in some draws is missing from those draws'
-  # columns, so line up the columns before summarizing.
-  sources <- Reduce(union, lapply(draws, colnames), init = colnames(estimate))
+  # columns (and counts as 0), so line up the columns before summarizing.
+  init <- if (use_mean) character(0) else colnames(estimate)
+  sources <- Reduce(union, lapply(draws, colnames), init = init)
+  template <- matrix(0, nrow(draws[[1]]), length(sources), dimnames = list(rownames(draws[[1]]), sources))
   align_sources <- function(m) {
-    out <- matrix(0, nrow(m), length(sources), dimnames = list(rownames(m), sources))
+    out <- template
     out[, colnames(m)] <- m
     out
   }
-  estimate <- align_sources(estimate)
+  nd <- length(draws)
+  M <- vapply(draws, align_sources, template) |> matrix(ncol = nd)
+  nr <- nrow(template)
+  nc <- ncol(template)
+  if (use_mean) {
+    # Cells are in column-major order, as vapply() stacks them.
+    estimate <- matrix(rowMeans(M), nr, nc, dimnames = dimnames(template))
+    if (!interval) {
+      return(new_nma_contrib(estimate))
+    }
+  } else {
+    estimate <- align_sources(estimate)
+  }
 
   # One row per cell of the estimate, one column per draw, with each row
   # sorted. Sorting everything in one go is much faster than quantile() per cell.
-  nd <- length(draws)
-  M <- vapply(draws, align_sources, estimate) |> matrix(ncol = nd)
   M <- matrix(M[order(rep(seq_len(nrow(M)), nd), M, method = "radix")], ncol = nd, byrow = TRUE)
   if (spec$kind == "range") {
     lower <- pmin(M[, 1], estimate)
@@ -172,8 +194,6 @@ contrib.default <- function(
     lower <- q(1)
     upper <- q(2)
   }
-  nr <- nrow(estimate)
-  nc <- ncol(estimate)
   lower_mat <- matrix(lower, nr, nc)
   upper_mat <- matrix(upper, nr, nc)
 

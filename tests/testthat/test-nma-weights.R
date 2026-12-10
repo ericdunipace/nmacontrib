@@ -59,6 +59,9 @@ test_that("check_nma_weights", {
 test_that("weight_draws and weight_grid arguments", {
   expect_error(weight_draws(1, 1:3), "fn")
   expect_no_error(weight_draws(function(...) 1, 1:3))
+  expect_identical(weight_draws(identity, 1:3)$point, "mean")
+  expect_identical(weight_draws(identity, 1:3, point = "plug_in")$point, "plug_in")
+  expect_error(weight_draws(identity, 1:3, point = "median"), "point")
   for (bad_samples in list(
     numeric(0),
     list(),

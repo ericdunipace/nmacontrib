@@ -125,6 +125,11 @@ test_that("contrib and hat_matrix on gemtc fits", {
   expect_equal(iv$estimate, as.vector(t(cm_edge)))
   expect_true(all(iv$lower <= iv$upper + 1e-10))
 
+  # The estimate is the mean of the contributions at the thinned tau draws
+  thetas <- resolve_interval_weights(e$interval_weights, level = 0.95, n_draws = NULL)$thetas
+  per_draw <- lapply(thetas, function(tau) unclass(contrib(e$X, e$interval_weights$fn(tau))))
+  expect_equal(unclass(cm_edge), Reduce(`+`, per_draw) / length(per_draw))
+
   H <- hat_matrix(fit)
   expect_equal(H %*% H, H)
 })

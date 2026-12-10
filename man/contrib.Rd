@@ -40,8 +40,9 @@ weights.}
 
 \item{level}{Confidence or credible level.}
 
-\item{n_draws}{Number of draws or grid points for the intervals. Defaults to
-500 for posterior draws and 50 for a grid.}
+\item{n_draws}{Number of draws or grid points for the intervals, and the
+number of posterior draws the posterior-mean estimate averages over.
+Defaults to 500 for posterior draws and 50 for a grid.}
 }
 \value{
 A matrix of class \code{nma_contrib} with one row per comparison and one
@@ -69,8 +70,12 @@ with the study standard errors treated as known. For \code{netmeta} and \code{rm
 fits we take the range of the contributions over a grid of \code{tau} values
 across its confidence interval, plus the estimate. For \code{multinma} and
 \code{gemtc} fits we take pointwise quantiles over posterior draws of \code{tau}, and
-the point estimate uses the posterior median. See the vignette for each
-model.
+the point estimate is the posterior mean of the contributions over the same
+draws, so it is calculated from the draws even when \code{interval = FALSE}.
+Every draw's rows sum to 1, so the mean's rows do too. The mean usually
+falls inside its credible interval, but this isn't guaranteed, for example
+for an edge that is missing from almost every draw. See \code{\link[=weight_draws]{weight_draws()}}
+for other fits, and the vignette for each model.
 }
 
 \section{Supported models}{

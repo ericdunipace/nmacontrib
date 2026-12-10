@@ -55,7 +55,7 @@
 #' res <- pairwise_weights(X, V, study, tau = 0.1)
 #' contrib(res, by = "study")
 #'
-#' # Lazy intervals over posterior draws of tau
+#' # Posterior mean and intervals over posterior draws of tau
 #' res$interval_weights <- weight_draws(
 #'   function(tau) pairwise_weights(X, V, study, tau)$weights,
 #'   seq(0.05, 0.3, length.out = 50)

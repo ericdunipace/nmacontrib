@@ -645,21 +645,31 @@ test_that("weights are computed once per draw", {
   draws <- fit$draws
   for (by in c("edge", "study")) {
     n_calls <- 0L
-    fit$draws <- weight_draws(
-      function(th) {
-        n_calls <<- n_calls + 1L
-        th
-      },
-      draws
-    )
+    counting_fn <- function(th) {
+      n_calls <<- n_calls + 1L
+      th
+    }
+
+    # plug_in: lazy, the draws are only used for intervals
+    fit$draws <- weight_draws(counting_fn, draws, point = "plug_in")
     expected <- contrib(fit$X, fit$weights)
     if (by == "study") expected <- edge_to_study_contrib(expected, fit$X, fit$weights, fit$study)
     expect_identical(contrib(fit, by = by), expected)
     expect_identical(n_calls, 0L) # lazy: not called when interval = FALSE
     iv <- contrib(fit, interval = TRUE, by = by)
     expect_identical(n_calls, length(draws)) # once per draw
-    expect_identical(iv$estimate, as.vector(t(contrib(fit, by = by))))
+    expect_identical(iv$estimate, as.vector(t(expected)))
     expect_true(any(iv$lower < iv$upper))
+
+    # mean (default): the point estimate needs every draw, once each
+    n_calls <- 0L
+    fit$draws <- weight_draws(counting_fn, draws)
+    est <- contrib(fit, by = by)
+    expect_identical(n_calls, length(draws))
+    n_calls <- 0L
+    iv <- contrib(fit, interval = TRUE, by = by)
+    expect_identical(n_calls, length(draws))
+    expect_identical(iv$estimate, as.vector(t(est)))
   }
 
   # Invalid weights for a draw names its index and attributes call to contrib()
@@ -731,4 +741,89 @@ test_that("interval limits match quantile() and the range of the draws", {
   est <- as.vector(t(contrib(X, c(1, 2, 3))))
   expect_equal(iv$lower, pmin(apply(each, 1, min), est))
   expect_equal(iv$upper, pmax(apply(each, 1, max), est))
+})
+
+# Cell-wise mean of per-draw contributions, counting missing sources as 0.
+mean_contrib <- function(X, ws, study = NULL, by = "edge") {
+  per_draw <- lapply(ws, function(w) {
+    cm <- contrib(X, w)
+    if (by == "study") cm <- edge_to_study_contrib(cm, X, w, study)
+    unclass(cm)
+  })
+  sources <- Reduce(union, lapply(per_draw, colnames))
+  aligned <- lapply(per_draw, function(m) {
+    out <- matrix(0, nrow(m), length(sources), dimnames = list(rownames(m), sources))
+    out[, colnames(m)] <- m
+    out
+  })
+  Reduce(`+`, aligned) / length(aligned)
+}
+
+test_that("weight_draws() point estimate is the posterior mean", {
+  X <- make_triangle_contrasts()
+  study <- c("s1", "s2", "s3")
+  v <- c(0.04, 0.16, 0.09)
+  # Vector-valued parameter: one tau per study
+  w_fn <- function(th) 1 / (v + th^2)
+  set.seed(1)
+  draws <- matrix(abs(rnorm(30, 0.2, 0.15)), ncol = 3)
+  res <- list(
+    X = X, weights = w_fn(c(0, 0, 0)), study = study,
+    interval_weights = weight_draws(w_fn, draws)
+  )
+  ws <- lapply(seq_len(nrow(draws)), function(i) w_fn(draws[i, ]))
+  for (by in c("edge", "study")) {
+    est <- contrib(res, by = by)
+    expect_s3_class(est, "nma_contrib")
+    expect_equal(unclass(est), mean_contrib(X, ws, study, by))
+    expect_equal(unname(rowSums(est)), rep(1, nrow(est)))
+    iv <- contrib(res, by = by, interval = TRUE)
+    expect_equal(iv$estimate, as.vector(t(unclass(est))))
+  }
+
+  # n_draws thins the draws the mean uses
+  est3 <- contrib(res, n_draws = 3)
+  idx <- round(seq(1, nrow(draws), length.out = 3))
+  expect_equal(unclass(est3), mean_contrib(X, ws[idx]))
+})
+
+test_that("posterior mean counts a missing edge as 0", {
+  X <- make_triangle_contrasts()
+  ws <- list(c(1, 1, 0), c(1, 1, 1), c(2, 1, 3))
+  res <- list(X = X, weights = c(1, 1, 1), interval_weights = weight_draws(identity, ws))
+  est <- contrib(res)
+  expect_equal(unclass(est), mean_contrib(X, ws))
+  expect_equal(unname(rowSums(est)), rep(1, 3))
+  iv <- contrib(res, interval = TRUE)
+  expect_equal(iv$estimate, as.vector(t(unclass(est))))
+})
+
+test_that("plug_in, plain lists and grids keep the plug-in estimate", {
+  X <- make_triangle_contrasts()
+  v <- c(0.04, 0.16, 0.09)
+  w_fn <- function(tau) 1 / (v + tau^2)
+  taus <- seq(0.1, 0.5, length.out = 21)
+  plug <- contrib(X, w_fn(0.2))
+  for (iw in list(
+    weight_draws(w_fn, taus, point = "plug_in"),
+    lapply(taus, w_fn),
+    weight_grid(w_fn, function(level) c(0.1, 0.5))
+  )) {
+    res <- list(X = X, weights = w_fn(0.2), interval_weights = iw)
+    expect_identical(contrib(res), plug)
+    iv <- contrib(res, interval = TRUE)
+    expect_identical(iv$estimate, as.vector(t(plug)))
+  }
+
+  # Plain-list and plug_in draws give the same intervals
+  iv_list <- contrib(list(X = X, weights = w_fn(0.2), interval_weights = lapply(taus, w_fn)), interval = TRUE)
+  iv_plug <- contrib(
+    list(X = X, weights = w_fn(0.2), interval_weights = weight_draws(w_fn, taus, point = "plug_in")),
+    interval = TRUE
+  )
+  expect_identical(iv_list, iv_plug)
+
+  # Wrapping a plain list gives the mean
+  res_wrap <- list(X = X, weights = w_fn(0.2), interval_weights = weight_draws(identity, lapply(taus, w_fn)))
+  expect_equal(unclass(contrib(res_wrap)), mean_contrib(X, lapply(taus, w_fn)))
 })

@@ -49,7 +49,7 @@ set.seed(1)
 fit <- mtc.run(model, n.adapt = 1000, n.iter = 5000)
 ```
 
-The contributions use the weights at the posterior median of $\tau$, which `gemtc` calls `sd.d`:
+The point estimate of each contribution is its posterior mean. `contrib()` calculates the contributions at each of `n_draws` posterior draws of $\tau$, which `gemtc` calls `sd.d` (500 by default), and averages them, so even a call without `interval = TRUE` evaluates all of those draws:
 
 ```{r}
 contrib(fit)[, 1:3]
@@ -62,7 +62,7 @@ For Bayesian fits, the uncertainty in $\tau$ is just its posterior distribution:
 summary(fit)$summaries$quantiles["sd.d", ]
 ```
 
-To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the contribution at the posterior median of $\tau$, so it doesn't have to fall inside its interval.
+To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the posterior mean of the contributions over the same draws. Every draw's rows sum to 1, so the rows of the mean do too.
 
 ```{r}
 format(contrib(fit, interval = TRUE))[, 1:3]
@@ -107,7 +107,7 @@ We can think of them as pseudo-studies comparing the prescribed treatment to bas
 - Arm-level data, contrast-level data, or a mix of the two.
 
 ## Comparison with `netmeta`
-With vague priors, the contributions should match those from `netmeta` at the same $\tau$ (here the posterior median), up to the small amount of information the priors add. We don't run the example here because `JAGS` and `netmeta` can load clashing OpenMP runtimes and crash `R` if used in the same session. Example code is below:
+With vague priors, the contributions at a single value of $\tau$ (here the posterior median) should match those from `netmeta` at the same $\tau$, up to the small amount of information the priors add. `contrib(fit)` averages over the posterior draws, so for this check we take the weights at the posterior median from `nma_weights()` and drop the draws. We don't run the example here because `JAGS` and `netmeta` can load clashing OpenMP runtimes and crash `R` if used in the same session. Example code is below:
 
 ```{r, eval = FALSE}
 library(netmeta)
@@ -129,7 +129,9 @@ relabel <- function(x) {
   })
   x
 }
-cm_gemtc   <- relabel(contrib(fit))
+# Contributions at the posterior median of tau, not the posterior mean
+e <- nma_weights(fit)
+cm_gemtc   <- relabel(contrib(list(X = e$X, weights = e$weights)))
 cm_netmeta <- relabel(contrib(nma))
 max(abs(cm_gemtc - cm_netmeta[rownames(cm_gemtc), colnames(cm_gemtc)]))
 ```

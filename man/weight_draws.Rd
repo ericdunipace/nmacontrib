@@ -5,7 +5,7 @@
 \alias{weight_grid}
 \title{Weights that depend on a parameter, for intervals}
 \usage{
-weight_draws(fn, samples)
+weight_draws(fn, samples, point = c("mean", "plug_in"))
 
 weight_grid(fn, region)
 }
@@ -16,6 +16,10 @@ weight_grid(fn, region)
 \item{samples}{Draws of the parameter: a vector or list with one element per
 draw, or a matrix or data frame with one row per draw.}
 
+\item{point}{The point estimate \code{\link[=contrib]{contrib()}} reports: the posterior mean of
+the contributions over the draws (\code{"mean"}), or the contributions at
+\code{weights} (\code{"plug_in"}).}
+
 \item{region}{A function of \code{level} that returns \code{c(lower, upper)}.}
 }
 \value{
@@ -25,28 +29,43 @@ An object to use as \code{interval_weights}.
 Use these for \code{interval_weights} in an \code{\link[=nma_weights]{nma_weights()}} result when the
 weights are a function of a parameter such as \code{tau}. \code{weight_draws()} takes
 posterior or bootstrap draws of the parameter, and \code{weight_grid()} takes a
-function giving its confidence interval. The weights are only calculated
-when \code{contrib(interval = TRUE)} is called.
+function giving its confidence interval. The weights for each draw or grid
+point are calculated only when \code{\link[=contrib]{contrib()}} needs them.
 }
 \details{
 With \code{weight_draws()}, \code{\link[=contrib]{contrib()}} uses up to \code{n_draws} of the draws (500
-by default) and reports pointwise quantiles of the contributions. With
-\code{weight_grid()}, it calls \code{region(level)} to get the interval, uses
+by default) and reports pointwise quantiles of the contributions. By
+default (\code{point = "mean"}) its point estimate is the posterior mean of the
+contributions over the same draws. Each draw's rows sum to 1, so the mean's
+rows do too. This means even \code{contrib()} without \code{interval = TRUE}
+evaluates the weights at up to \code{n_draws} draws. Use \code{point = "plug_in"}
+for bootstrap draws, or whenever you want the point estimate to be the
+contributions at \code{weights}.
+
+With \code{weight_grid()}, it calls \code{region(level)} to get the interval, uses
 \code{n_draws} evenly spaced points across it (50 by default), and reports the
-range of the contributions, including those at the point estimate.
+range of the contributions, including those at the point estimate, which
+is the contributions at \code{weights}.
 }
 \examples{
 X <- contrast_matrix(c("A", "A", "B"), c("B", "C", "C"))
 v <- c(0.2, 0.3, 0.25)^2
 w_fn <- function(tau) 1 / (v + tau^2)
 
-# Posterior or bootstrap samples (pointwise quantiles)
+# Posterior samples: posterior mean and pointwise quantiles
+taus <- seq(0.05, 0.4, length.out = 200)
 res_bayes <- list(
   X = X,
   weights = w_fn(0.2),
-  interval_weights = weight_draws(w_fn, seq(0.05, 0.4, length.out = 200))
+  interval_weights = weight_draws(w_fn, taus)
 )
+contrib(res_bayes)
 contrib(res_bayes, interval = TRUE)
+
+# Bootstrap samples: estimate at the fitted weights
+res_boot <- res_bayes
+res_boot$interval_weights <- weight_draws(w_fn, taus, point = "plug_in")
+contrib(res_boot, interval = TRUE)
 
 # Confidence region (min/max range)
 res_freq <- list(

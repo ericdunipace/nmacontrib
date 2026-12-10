@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 Here we show how to use `nmacontrib` with other network meta-analysis models. The package already works with fits from `netmeta`, `metafor`, `multinma` and `gemtc`. For any other model there are two options. For a one-off analysis, you can pass a plain list straight to `contrib()` and `hat_matrix()`. Otherwise, you can write an S3 method `nma_weights(x, ...)` for your model class. See `vignette("intro")` for how `contrib()` and `hat_matrix()` work once you have a fit.
 
 ## A plain list
-The simplest option is a plain list, so you don't need to define a class or method. Here we build the contrasts with `contrast_matrix()`, give the weights at the point estimate, and add `weight_draws()` to get intervals from posterior or bootstrap draws:
+The simplest option is a plain list, so you don't need to define a class or method. Here we build the contrasts with `contrast_matrix()`, give the weights at the point estimate, and add `weight_draws()` with posterior draws of $\tau$. `contrib()` then reports the posterior mean of the contributions and, with `interval = TRUE`, credible intervals, while `hat_matrix()` uses `weights`:
 
 ```{r quickstart}
 library(nmacontrib)
@@ -44,18 +44,18 @@ hat_matrix(res)
 An `nma_weights(x, ...)` method, or a plain list passed to `contrib()` or `hat_matrix()`, has up to four named fields. `X` and `weights` are required, and `study` and `interval_weights` are optional.
 
 - `X`: a contrast matrix with uniquely named treatment columns, where each row has one `-1`, one `+1`, and zeros elsewhere. `contrast_matrix(from, to)` will build one for you, with `+1` for `to` and `-1` for `from`.
-- `weights`: the weights for the rows of `X` at the point estimate. This is either a numeric vector of length `nrow(X)` or a symmetric `nrow(X)` by `nrow(X)` precision matrix.
+- `weights`: the weights for the rows of `X` at the point estimate. This is either a numeric vector of length `nrow(X)` or a symmetric `nrow(X)` by `nrow(X)` precision matrix. `hat_matrix()` always uses these, and `contrib()` uses them unless `interval_weights` comes from `weight_draws()` with its default `point = "mean"` (see below).
 - `study`: study labels for the rows of `X`. These are needed for `contrib(by = "study")`, which also needs vector weights.
-- `interval_weights`: what `contrib(interval = TRUE)` uses. This is either a plain list of weight vectors or matrices, one for each draw, or something from `weight_draws()` or `weight_grid()` that calculates them as needed.
+- `interval_weights`: what `contrib(interval = TRUE)` uses, and what the posterior-mean estimate averages over. This is either a plain list of weight vectors or matrices, one for each draw, or something from `weight_draws()` or `weight_grid()` that calculates them as needed.
 
 If you just have fixed weights and don't need intervals, `list(X = X, weights = w)` is enough.
 
 ### Draws or a grid?
 How `contrib(interval = TRUE)` summarizes the intervals depends on what is in `interval_weights`:
 
-- A plain list of weights, `list(w1, w2, ...)`, with one weight vector or precision matrix per draw. If there are more than `n_draws` (500 by default) we thin them, and then report quantiles at `(1 - level) / 2` and `(1 + level) / 2` for each entry.
-- `weight_draws(fn, samples)`, with a weight function `fn(theta)` and parameter draws `samples`. The draws can be a vector or list with one element per draw, or a data frame or matrix with one row per draw. We thin `samples` to `n_draws`, call `fn(theta)` for each draw, and report quantiles as above.
-- `weight_grid(fn, region)`, with `fn(theta)` and a function `region(level)` that returns `c(lower, upper)`. We spread `n_draws` points (50 by default) evenly over that interval, call `fn(theta)` at each, and report the range of the contributions including the point estimate.
+- A plain list of weights, `list(w1, w2, ...)`, with one weight vector or precision matrix per draw. If there are more than `n_draws` (500 by default) we thin them, and then report quantiles at `(1 - level) / 2` and `(1 + level) / 2` for each entry. The point estimate is the contributions at `weights`. If the list holds posterior draws and you want the posterior mean instead, wrap it as `weight_draws(identity, list(w1, w2, ...))`.
+- `weight_draws(fn, samples)`, with a weight function `fn(theta)` and parameter draws `samples`. The draws can be a vector or list with one element per draw, or a data frame or matrix with one row per draw. We thin `samples` to `n_draws`, call `fn(theta)` for each draw, and report quantiles as above. By default (`point = "mean"`) the point estimate is the posterior mean of the contributions over the same draws, and its rows still sum to 1. This means `contrib()` evaluates the draws even without `interval = TRUE`. For bootstrap draws, where the estimate at the fitted weights is the natural point estimate, use `weight_draws(fn, samples, point = "plug_in")` to report the contributions at `weights` instead.
+- `weight_grid(fn, region)`, with `fn(theta)` and a function `region(level)` that returns `c(lower, upper)`. We spread `n_draws` points (50 by default) evenly over that interval, call `fn(theta)` at each, and report the range of the contributions including the point estimate, which is the contributions at `weights`.
 
 ## A frequentist model
 For a frequentist model, the uncertainty in $\tau$ usually comes from a confidence interval like the one from `q_profile()`, so we use `weight_grid()`. The interval below is wide since our toy triangle only has one degree of freedom for heterogeneity:
@@ -99,7 +99,7 @@ contrib(fit, interval = TRUE)
 ```
 
 ## Models whose weights vary with more than $\tau$
-In non-Gaussian models, like binomial-logit or Poisson-log models, the working weights change across posterior draws of the linear predictor too. Here you can give `weight_draws()` a weight function `fn(theta)` that takes all the parameters it needs, along with your draws. `contrib()` only calls `fn(theta)` when it needs the weights, one draw at a time.
+In non-Gaussian models, like binomial-logit or Poisson-log models, the working weights change across posterior draws of the linear predictor too. Here you can give `weight_draws()` a weight function `fn(theta)` that takes all the parameters it needs, along with your draws. `contrib()` only calls `fn(theta)` when it needs the weights, one draw at a time: for the posterior mean, or for intervals.
 
 If your model already has the weights for each draw, you can just pass them as a plain list in `interval_weights`:
 
@@ -121,6 +121,8 @@ nma_weights.working_fit <- function(x, ...) {
 .S3method("nma_weights", "working_fit")
 contrib(working, interval = TRUE)
 ```
+
+Here the point estimate is the contributions at `w`. For the posterior mean over the draws instead, use `interval_weights = weight_draws(identity, x$draws)`.
 
 If your model gives a precision matrix instead of a weight vector, for example from the covariances of multi-arm contrasts, or doesn't have `study` labels, `hat_matrix()` and `contrib(by = "edge")` will still work. Only `contrib(by = "study")` needs vector weights and `study`.
 

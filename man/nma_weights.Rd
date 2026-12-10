@@ -21,7 +21,9 @@ matrix.}
 \code{contrib(by = "study")}, which also needs vector weights.}
 \item{interval_weights}{Optional, for \code{contrib(interval = TRUE)}. A list
 of weights, one per draw, or the result of \code{\link[=weight_draws]{weight_draws()}} or
-\code{\link[=weight_grid]{weight_grid()}}.}
+\code{\link[=weight_grid]{weight_grid()}}. With a plain list the point estimate is the
+contributions at \code{weights}. Wrap it as \code{weight_draws(identity, list)}
+to use the mean over the draws instead.}
 }
 }
 \description{

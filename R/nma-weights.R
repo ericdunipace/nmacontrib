@@ -18,7 +18,9 @@
 #'     `contrib(by = "study")`, which also needs vector weights.}
 #'   \item{interval_weights}{Optional, for `contrib(interval = TRUE)`. A list
 #'     of weights, one per draw, or the result of [weight_draws()] or
-#'     [weight_grid()].}
+#'     [weight_grid()]. With a plain list the point estimate is the
+#'     contributions at `weights`. Wrap it as `weight_draws(identity, list)`
+#'     to use the mean over the draws instead.}
 #' }
 #'
 #' @seealso [weight_draws()], [weight_grid()], [pairwise_weights()],
@@ -89,20 +91,31 @@ nma_weights_unsupported <- function(x, call = parent.frame()) {
 #' Use these for `interval_weights` in an [nma_weights()] result when the
 #' weights are a function of a parameter such as `tau`. `weight_draws()` takes
 #' posterior or bootstrap draws of the parameter, and `weight_grid()` takes a
-#' function giving its confidence interval. The weights are only calculated
-#' when `contrib(interval = TRUE)` is called.
+#' function giving its confidence interval. The weights for each draw or grid
+#' point are calculated only when [contrib()] needs them.
 #'
 #' @details
 #' With `weight_draws()`, [contrib()] uses up to `n_draws` of the draws (500
-#' by default) and reports pointwise quantiles of the contributions. With
-#' `weight_grid()`, it calls `region(level)` to get the interval, uses
+#' by default) and reports pointwise quantiles of the contributions. By
+#' default (`point = "mean"`) its point estimate is the posterior mean of the
+#' contributions over the same draws. Each draw's rows sum to 1, so the mean's
+#' rows do too. This means even `contrib()` without `interval = TRUE`
+#' evaluates the weights at up to `n_draws` draws. Use `point = "plug_in"`
+#' for bootstrap draws, or whenever you want the point estimate to be the
+#' contributions at `weights`.
+#'
+#' With `weight_grid()`, it calls `region(level)` to get the interval, uses
 #' `n_draws` evenly spaced points across it (50 by default), and reports the
-#' range of the contributions, including those at the point estimate.
+#' range of the contributions, including those at the point estimate, which
+#' is the contributions at `weights`.
 #'
 #' @param fn A function of the parameter that returns weights for the rows of
 #'   `X`.
 #' @param samples Draws of the parameter: a vector or list with one element per
 #'   draw, or a matrix or data frame with one row per draw.
+#' @param point The point estimate [contrib()] reports: the posterior mean of
+#'   the contributions over the draws (`"mean"`), or the contributions at
+#'   `weights` (`"plug_in"`).
 #' @param region A function of `level` that returns `c(lower, upper)`.
 #'
 #' @returns An object to use as `interval_weights`.
@@ -114,13 +127,20 @@ nma_weights_unsupported <- function(x, call = parent.frame()) {
 #' v <- c(0.2, 0.3, 0.25)^2
 #' w_fn <- function(tau) 1 / (v + tau^2)
 #'
-#' # Posterior or bootstrap samples (pointwise quantiles)
+#' # Posterior samples: posterior mean and pointwise quantiles
+#' taus <- seq(0.05, 0.4, length.out = 200)
 #' res_bayes <- list(
 #'   X = X,
 #'   weights = w_fn(0.2),
-#'   interval_weights = weight_draws(w_fn, seq(0.05, 0.4, length.out = 200))
+#'   interval_weights = weight_draws(w_fn, taus)
 #' )
+#' contrib(res_bayes)
 #' contrib(res_bayes, interval = TRUE)
+#'
+#' # Bootstrap samples: estimate at the fitted weights
+#' res_boot <- res_bayes
+#' res_boot$interval_weights <- weight_draws(w_fn, taus, point = "plug_in")
+#' contrib(res_boot, interval = TRUE)
 #'
 #' # Confidence region (min/max range)
 #' res_freq <- list(
@@ -129,10 +149,11 @@ nma_weights_unsupported <- function(x, call = parent.frame()) {
 #'   interval_weights = weight_grid(w_fn, function(level) c(0, 0.5))
 #' )
 #' contrib(res_freq, interval = TRUE)
-weight_draws <- function(fn, samples) {
+weight_draws <- function(fn, samples, point = c("mean", "plug_in")) {
   checkmate::check_function(fn) |> check_arg("fn")
   if (NROW(samples) < 1) cli::cli_abort("{.arg samples} must not be empty.")
-  structure(list(fn = fn, samples = samples), class = "nma_weight_draws")
+  point <- rlang::arg_match(point)
+  structure(list(fn = fn, samples = samples, point = point), class = "nma_weight_draws")
 }
 
 #' @rdname weight_draws
