@@ -53,6 +53,13 @@ jobs:
         config: ${{ fromJson(needs.setup.outputs.containers) }}
     container:
       image: ${{ matrix.config.container }}
+    # These containers (sanitizers, valgrind, nosuggests) are here to check
+    # the C code, so install only hard dependencies plus what the check
+    # itself needs. Every use of a Suggests package is guarded, and the full
+    # Suggests set is covered by R-CMD-check.yaml. run-check passes
+    # --as-cran, which would otherwise error on the missing Suggests.
+    env:
+      _R_CHECK_FORCE_SUGGESTS_: false
 
     steps:
       - uses: r-hub/actions/checkout@v1
@@ -60,17 +67,13 @@ jobs:
         with:
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
-      # These containers check the C code (sanitizers, valgrind, no Suggests);
-      # they do not need JAGS. Skip rjags/gemtc (gemtc tests and vignette
-      # already skip without them): the clang images ship a libc++/OpenMP
-      # JAGS 5 that rjags cannot link against, and Fedora has no JAGS.
-      # The R-hub Fedora binary of igraph links libRlapack.so, which these
-      # R builds lack, so build igraph from source.
-      # multinma compiles from source and fails against RcppEigen 0.5.x
-      # (Eigen 5), so pin the last 0.3.x RcppEigen.
+      # igraph?source: the R-hub Fedora binary of igraph links libRlapack.so,
+      # which the current FlexiBLAS-based Fedora R-devel images lack. Remove
+      # once r-hub/repos rebuilds it.
       - uses: r-hub/actions/setup-deps@v1
         with:
-          extra-packages: any::rcmdcheck RcppEigen@0.3.4.0.2 igraph?source rjags=?ignore gemtc=?ignore
+          dependencies: '"hard"'
+          extra-packages: any::rcmdcheck any::testthat any::knitr any::rmarkdown igraph?source
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
       - uses: r-hub/actions/run-check@v1
