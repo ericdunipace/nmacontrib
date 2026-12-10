@@ -11,3 +11,4 @@
 ^Rplots\.pdf$
 ^\.github$
 ^cran-comments\.md$
+^revdep$
