@@ -9,6 +9,8 @@ Description: Calculates random-walk evidence contributions
     models, including 'netmeta', 'multinma', 'gemtc', and 'metafor' fits,
     with optional uncertainty intervals over heterogeneity.
 License: GPL (>= 3)
+URL: https://github.com/ericdunipace/nmacontrib
+BugReports: https://github.com/ericdunipace/nmacontrib/issues
 Depends: R (>= 4.1.0)
 Imports:
     checkmate,

@@ -8,15 +8,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  # gemtc needs JAGS through rjags
-  eval = requireNamespace("gemtc", quietly = TRUE) &&
-    requireNamespace("rjags", quietly = TRUE)
-)
-```
+
 
 Here we show what is specific to using `nmacontrib` with `gemtc` [@gemtc]: fitting the model, where the uncertainty in $\tau$ comes from, how the priors enter the weights, and which models are supported. See `vignette("intro")` for more on contribution matrices in general. Everything there works the same way on the fit below.
 
@@ -25,7 +17,8 @@ Here we show what is specific to using `nmacontrib` with `gemtc` [@gemtc]: fitti
 
 The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information. `gemtc` wants arm-level data with columns `study`, `treatment`, `mean` and `std.err`.
 
-```{r setup, message = FALSE}
+
+``` r
 library(nmacontrib)
 library(gemtc)
 
@@ -40,7 +33,8 @@ arms <- data.frame(
 network <- mtc.network(data.ab = arms)
 ```
 
-```{r fit, results = "hide", message = FALSE}
+
+``` r
 model <- mtc.model(
   network,
   likelihood = "normal", link = "identity", linearModel = "random"
@@ -51,21 +45,70 @@ fit <- mtc.run(model, n.adapt = 1000, n.iter = 5000)
 
 The contributions use the weights at the posterior median of $\tau$, which `gemtc` calls `sd.d`:
 
-```{r}
+
+``` r
 contrib(fit)[, 1:3]
+#>                           Bromocriptine:Cabergoline Bromocriptine:Placebo
+#> Bromocriptine:Cabergoline                     1.000                     .
+#> Bromocriptine:Placebo                             .                 0.332
+#> Bromocriptine:Pramipexole                         .                 0.137
+#> Bromocriptine:Ropinirole                          .                 0.038
+#> Cabergoline:Placebo                           0.389                 0.166
+#> Cabergoline:Pramipexole                       0.372                 0.091
+#> Cabergoline:Ropinirole                        0.472                 0.026
+#> Placebo:Pramipexole                               .                 0.029
+#> Placebo:Ropinirole                                .                 0.127
+#> Pramipexole:Ropinirole                            .                 0.066
+#>                           Bromocriptine:Pramipexole
+#> Bromocriptine:Cabergoline                         .
+#> Bromocriptine:Placebo                         0.134
+#> Bromocriptine:Pramipexole                     0.396
+#> Bromocriptine:Ropinirole                      0.021
+#> Cabergoline:Placebo                           0.089
+#> Cabergoline:Pramipexole                       0.198
+#> Cabergoline:Ropinirole                        0.016
+#> Placebo:Pramipexole                           0.052
+#> Placebo:Ropinirole                            0.069
+#> Pramipexole:Ropinirole                        0.167
 ```
 
 ## Where the uncertainty in $\tau$ comes from
 For Bayesian fits, the uncertainty in $\tau$ is just its posterior distribution:
 
-```{r}
+
+``` r
 summary(fit)$summaries$quantiles["sd.d", ]
+#>       2.5%        25%        50%        75%      97.5% 
+#> 0.01495576 0.12339736 0.26320414 0.51271411 1.45236254
 ```
 
 To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the contribution at the posterior median of $\tau$, so it doesn't have to fall inside its interval.
 
-```{r}
+
+``` r
 format(contrib(fit, interval = TRUE))[, 1:3]
+#>                           Bromocriptine:Cabergoline Bromocriptine:Placebo
+#> Bromocriptine:Cabergoline         1.00 (1.00, 1.00)                     .
+#> Bromocriptine:Placebo                             .     0.33 (0.32, 0.36)
+#> Bromocriptine:Pramipexole                         .     0.14 (0.13, 0.14)
+#> Bromocriptine:Ropinirole                          .     0.04 (0.03, 0.06)
+#> Cabergoline:Placebo               0.39 (0.39, 0.39)     0.17 (0.16, 0.18)
+#> Cabergoline:Pramipexole           0.37 (0.37, 0.39)     0.09 (0.09, 0.09)
+#> Cabergoline:Ropinirole            0.47 (0.46, 0.47)     0.03 (0.02, 0.04)
+#> Placebo:Pramipexole                               .     0.03 (0.02, 0.05)
+#> Placebo:Ropinirole                                .     0.13 (0.12, 0.13)
+#> Pramipexole:Ropinirole                            .     0.07 (0.05, 0.07)
+#>                           Bromocriptine:Pramipexole
+#> Bromocriptine:Cabergoline                         .
+#> Bromocriptine:Placebo             0.13 (0.13, 0.14)
+#> Bromocriptine:Pramipexole         0.40 (0.38, 0.46)
+#> Bromocriptine:Ropinirole          0.02 (0.02, 0.03)
+#> Cabergoline:Placebo               0.09 (0.09, 0.09)
+#> Cabergoline:Pramipexole           0.20 (0.19, 0.23)
+#> Cabergoline:Ropinirole            0.02 (0.01, 0.02)
+#> Placebo:Pramipexole               0.05 (0.04, 0.08)
+#> Placebo:Ropinirole                0.07 (0.06, 0.07)
+#> Pramipexole:Ropinirole            0.17 (0.16, 0.19)
 ```
 
 ## How priors enter the weights
@@ -76,16 +119,23 @@ format(contrib(fit, interval = TRUE))[, 1:3]
 
 With the default vague priors, the priors contribute almost nothing. Here is the largest contribution each prior makes to any comparison:
 
-```{r}
+
+``` r
 model$re.prior.sd
+#> [1] 34.5
 cm_study <- contrib(fit, by = "study")
 priors <- grep("^prior_", colnames(cm_study))
 signif(apply(unclass(cm_study)[, priors], 2, max), 2)
+#> prior_d.Bromocriptine.Cabergoline     prior_d.Bromocriptine.Placebo 
+#>                           6.6e-05                           2.3e-04 
+#> prior_d.Bromocriptine.Pramipexole  prior_d.Bromocriptine.Ropinirole 
+#>                           2.7e-04                           1.1e-04
 ```
 
 With an informative prior, we can see them contribute:
 
-```{r informative, results = "hide", message = FALSE}
+
+``` r
 model_inf <- mtc.model(
   network,
   likelihood = "normal", link = "identity", linearModel = "random",
@@ -94,9 +144,54 @@ model_inf <- mtc.model(
 fit_inf <- mtc.run(model_inf, n.adapt = 1000, n.iter = 5000)
 ```
 
-```{r}
+
+``` r
 cm_inf <- contrib(fit_inf, by = "study")
 round(cm_inf[, grep("^prior_", colnames(cm_inf))], 3)
+#>                           prior_d.Bromocriptine.Cabergoline
+#> Bromocriptine:Cabergoline                             0.063
+#> Bromocriptine:Placebo                                     .
+#> Bromocriptine:Pramipexole                                 .
+#> Bromocriptine:Ropinirole                                  .
+#> Cabergoline:Placebo                                   0.025
+#> Cabergoline:Pramipexole                               0.025
+#> Cabergoline:Ropinirole                                0.030
+#> Placebo:Pramipexole                                       .
+#> Placebo:Ropinirole                                        .
+#> Pramipexole:Ropinirole                                    .
+#>                           prior_d.Bromocriptine.Placebo
+#> Bromocriptine:Cabergoline                             .
+#> Bromocriptine:Placebo                             0.168
+#> Bromocriptine:Pramipexole                         0.061
+#> Bromocriptine:Ropinirole                          0.018
+#> Cabergoline:Placebo                               0.084
+#> Cabergoline:Pramipexole                           0.041
+#> Cabergoline:Ropinirole                            0.012
+#> Placebo:Pramipexole                               0.023
+#> Placebo:Ropinirole                                0.066
+#> Pramipexole:Ropinirole                            0.029
+#>                           prior_d.Bromocriptine.Pramipexole
+#> Bromocriptine:Cabergoline                                 .
+#> Bromocriptine:Placebo                                 0.061
+#> Bromocriptine:Pramipexole                             0.202
+#> Bromocriptine:Ropinirole                              0.009
+#> Cabergoline:Placebo                                   0.041
+#> Cabergoline:Pramipexole                               0.101
+#> Cabergoline:Ropinirole                                0.006
+#> Placebo:Pramipexole                                   0.035
+#> Placebo:Ropinirole                                    0.032
+#> Pramipexole:Ropinirole                                0.088
+#>                           prior_d.Bromocriptine.Ropinirole
+#> Bromocriptine:Cabergoline                                .
+#> Bromocriptine:Placebo                                0.018
+#> Bromocriptine:Pramipexole                            0.009
+#> Bromocriptine:Ropinirole                             0.101
+#> Cabergoline:Placebo                                  0.012
+#> Cabergoline:Pramipexole                              0.006
+#> Cabergoline:Ropinirole                               0.051
+#> Placebo:Pramipexole                                  0.003
+#> Placebo:Ropinirole                                   0.028
+#> Pramipexole:Ropinirole                               0.034
 ```
 
 We can think of them as pseudo-studies comparing the prescribed treatment to baseline. With stronger priors, we are essentially saying that these unobserved studies have more effective observations. Typically, priors are quite vague in NMA but there can be reasons to make them stronger when there is substantial prior information.
@@ -109,7 +204,8 @@ We can think of them as pseudo-studies comparing the prescribed treatment to bas
 ## Comparison with `netmeta`
 With vague priors, the contributions should match those from `netmeta` at the same $\tau$ (here the posterior median), up to the small amount of information the priors add. We don't run the example here because `JAGS` and `netmeta` can load clashing OpenMP runtimes and crash `R` if used in the same session. Example code is below:
 
-```{r, eval = FALSE}
+
+``` r
 library(netmeta)
 
 tau_med <- summary(fit)$summaries$quantiles["sd.d", "50%"]
