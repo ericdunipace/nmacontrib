@@ -72,7 +72,7 @@ jobs:
       # once r-hub/repos rebuilds it.
       - uses: r-hub/actions/setup-deps@v1
         with:
-          dependencies: '"hard"'
+          dependencies: "'hard'"
           extra-packages: any::rcmdcheck any::testthat any::knitr any::rmarkdown igraph?source
           token: ${{ secrets.RHUB_TOKEN }}
           job-config: ${{ matrix.config.job-config }}
