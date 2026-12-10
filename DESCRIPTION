@@ -1,6 +1,7 @@
 Package: nmacontrib
 Title: Random-Walk Evidence Contributions for Network Meta-Analysis
 Version: 0.1.0
+Date: 2026-12-09
 Authors@R: 
     person("Eric", "Dunipace", ,  "edunipace@post.harvard.edu", role = c("aut", "cre"))
 Description: Calculates random-walk evidence contributions
@@ -8,7 +9,7 @@ Description: Calculates random-walk evidence contributions
     <doi:10.1002/jrsm.1058>) and hat matrices for network meta-analysis
     models, including 'netmeta', 'multinma', 'gemtc', and 'metafor' fits,
     with optional uncertainty intervals over heterogeneity.
-License: GPL (>= 3)
+License: GPL 3
 URL: https://github.com/ericdunipace/nmacontrib
 BugReports: https://github.com/ericdunipace/nmacontrib/issues
 Depends: R (>= 4.1.0)
