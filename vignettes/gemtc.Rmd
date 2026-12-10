@@ -10,12 +10,12 @@ vignette: >
 
 
 
-Here we show what is specific to using `nmacontrib` with `gemtc` [@gemtc]: fitting the model, where the uncertainty in $\tau$ comes from, how the priors enter the weights, and which models are supported. See `vignette("intro")` for more on contribution matrices in general. Everything there works the same way on the fit below.
+For Bayesian NMA models fit in `JAGS` with `gemtc` [@gemtc;@plummer2003], uncertainty in the contributions comes directly from the posterior draws of $\tau$, and the priors on the study baselines and basic parameters enter the weights as well. We walk through a `gemtc` fit below; see `vignette("intro")` for the general `contrib()` and `hat_matrix()` workflow.
 
 ## Fitting a `gemtc` model
-`gemtc` fits Bayesian NMA models using JAGS [@gemtc;@plummer2003]. We can only calculate contributions for normal likelihoods with an identity link, so continuous outcomes like mean differences.
+`gemtc` supports several outcome types, but `nmacontrib` currently only handles normal likelihoods with an identity link (continuous outcomes like mean differences).
 
-The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information. `gemtc` wants arm-level data with columns `study`, `treatment`, `mean` and `std.err`.
+The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information. `gemtc` wants arm-level data with columns `study`, `treatment`, `mean`, and `std.err`.
 
 
 ``` r
@@ -43,7 +43,7 @@ set.seed(1)
 fit <- mtc.run(model, n.adapt = 1000, n.iter = 5000)
 ```
 
-The point estimate of each contribution is its posterior mean. `contrib()` calculates the contributions at each of `n_draws` posterior draws of $\tau$, which `gemtc` calls `sd.d` (500 by default), and averages them, so even a call without `interval = TRUE` evaluates all of those draws:
+Because `gemtc` is Bayesian, `contrib()` reports the posterior mean of each contribution across `n_draws` posterior draws of $\tau$ (`sd.d` in `gemtc`, 500 by default). Even without `interval = TRUE`, it evaluates the contributions across those draws and averages them:
 
 
 ``` r
@@ -73,7 +73,7 @@ contrib(fit)[, 1:3]
 ```
 
 ## Where the uncertainty in $\tau$ comes from
-For Bayesian fits, the uncertainty in $\tau$ is just its posterior distribution:
+With a Bayesian fit, uncertainty in $\tau$ comes straight from its posterior:
 
 
 ``` r
@@ -82,7 +82,7 @@ summary(fit)$summaries$quantiles["sd.d", ]
 #> 0.01073967 0.12298717 0.27287316 0.51344039 1.32853629
 ```
 
-To get intervals, `contrib(interval = TRUE)` calculates the contributions at `n_draws` evenly spaced quantiles of the posterior draws of $\tau$ (500 by default) and then takes posterior quantiles of each contribution. These are credible intervals for each entry on its own, not joint intervals. The point estimate is the posterior mean of the contributions over the same draws. Every draw's rows sum to 1, so the rows of the mean do too.
+When `interval = TRUE`, `contrib()` evaluates the contributions at `n_draws` evenly spaced quantiles of the `sd.d` posterior (500 by default) and returns pointwise credible intervals for each entry alongside the posterior mean. Since the rows of every draw sum to 1, the rows of the posterior mean do too. Note that these are marginal credible intervals for each entry, not joint bounds.
 
 
 ``` r

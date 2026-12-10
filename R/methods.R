@@ -15,7 +15,7 @@
 #' @param digits Decimal places.
 #' @param zero.print What to show for zeros.
 #' @param ... Passed to [base::print()] for `print()`, otherwise must be empty.
-#' @returns `print()` returns `x` invisibly, `format()` a character matrix and
+#' @returns `print()` returns `x` invisibly, `format()` a character matrix, and
 #'   `as.matrix()` a numeric matrix.
 #' @seealso [contrib()], [plot.nma_contrib()]
 #' @examples
@@ -82,7 +82,7 @@ format.nma_contrib_interval <- function(x, digits = 2, zero.print = ".", ...) {
 }
 
 #' @rdname print.nma_contrib
-#' @param value `"estimate"`, `"lower"` or `"upper"`.
+#' @param value `"estimate"`, `"lower"`, or `"upper"`.
 #' @export
 as.matrix.nma_contrib_interval <- function(x, value = c("estimate", "lower", "upper"), ...) {
   rlang::check_dots_empty()

@@ -13,7 +13,7 @@ al., 2022) and hat matrices for network meta-analysis models, along with
 uncertainty intervals that come from uncertainty in the heterogeneity
 parameter $\tau$.
 
-It works with fits from `netmeta`, `metafor::rma.mv()`, `multinma` and
+It works with fits from `netmeta`, `metafor::rma.mv()`, `multinma`, and
 `gemtc`, and other models can be added by writing an `nma_weights()`
 method.
 

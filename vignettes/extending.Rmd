@@ -14,7 +14,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-Here we show how to use `nmacontrib` with other network meta-analysis models. The package already works with fits from `netmeta`, `metafor`, `multinma` and `gemtc`. For any other model there are two options. For a one-off analysis, you can pass a plain list straight to `contrib()` and `hat_matrix()`. Otherwise, you can write an S3 method `nma_weights(x, ...)` for your model class. See `vignette("intro")` for how `contrib()` and `hat_matrix()` work once you have a fit.
+Out of the box, `nmacontrib` works with fits from `netmeta`, `metafor`, `multinma`, and `gemtc`. If you are using another package or a custom model, you have two options: pass a plain list straight to `contrib()` and `hat_matrix()` for a one-off analysis, or write an S3 method `nma_weights(x, ...)` for your model class. See `vignette("intro")` for how `contrib()` and `hat_matrix()` work once you have a fit.
 
 ## A plain list
 The simplest option is a plain list, so you don't need to define a class or method. Here we build the contrasts with `contrast_matrix()`, give the weights at the point estimate, and add `weight_draws()` with posterior draws of $\tau$. `contrib()` then reports the posterior mean of the contributions and, with `interval = TRUE`, credible intervals, while `hat_matrix()` uses `weights`:
@@ -89,7 +89,7 @@ nma_weights.my_fit <- function(x, ...) {
 }
 ```
 
-R finds methods defined in the global environment on its own. When the method is defined somewhere else, like inside a function or when knitting this vignette, we need to register it with `.S3method()`:
+`R` finds methods defined in the global environment on its own. When the method is defined somewhere else, like inside a function or when knitting this vignette, we need to register it with `.S3method()`:
 
 ```{r frequentist-register}
 .S3method("nma_weights", "my_fit")
@@ -153,7 +153,7 @@ contrib(res_ma, by = "study", interval = TRUE)
 ```
 
 ## Registering methods in a package
-To add support for your model class in another R package without depending on `nmacontrib`:
+To add support for your model class in another `R` package without depending on `nmacontrib`:
 
 1. Add `nmacontrib` to `Suggests` in `DESCRIPTION`.
 2. Export your method with roxygen2's delayed S3 registration tag:

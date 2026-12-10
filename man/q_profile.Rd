@@ -20,7 +20,7 @@ q_profile(x, ...)
 \method{q_profile}{netmeta}(x, level = 0.95, ...)
 }
 \arguments{
-\item{x}{A netmeta fit or a numeric outcome vector.}
+\item{x}{A \code{netmeta} fit or a numeric outcome vector.}
 
 \item{...}{Further arguments to methods.}
 

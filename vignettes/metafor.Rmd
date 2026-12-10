@@ -17,7 +17,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-Here we show what is specific to using `nmacontrib` with `metafor` [@metafor]: setting up the data and model, where the uncertainty in $\tau$ comes from, which models are supported, and how our results compare to `netmeta`. See `vignette("intro")` for more on contribution matrices in general. Everything there works the same way on the fit below.
+You can also fit frequentist NMA models as multivariate meta-regressions with `metafor::rma.mv()` [@metafor]. Below we set up the Parkinson's data in contrast form, fit the model, get profile-likelihood contribution intervals, and check that the contributions match `netmeta` at the same $\tau$. For a general overview of `contrib()` and `hat_matrix()`, see `vignette("intro")`.
 
 ## Preparing the data
 `metafor::rma.mv()` fits an NMA as a multivariate meta-regression on contrast-level data. Each study gives its contrasts against one baseline arm along with their variance-covariance matrix. In a multi-arm study the contrasts share the baseline, so they are correlated through it.
@@ -88,7 +88,7 @@ Here the REML estimate of $\tau$ is 0, right at the boundary, but the interval g
 format(contrib(fit, interval = TRUE))[, 1:3]
 ```
 
-Because $\tau$ is estimated as 0, the point estimates are the fixed effect contributions and each one is at an end of its interval. That is expected, since the interval doesn't have to be centred on the estimate. The other end shows where the contribution would be with $\tau$ near the top of its interval, around 0.8.
+Because $\tau$ is estimated as 0, the point estimates are the fixed effect contributions and each one is at an end of its interval. That is expected, since the interval doesn't have to be centered on the estimate. The other end shows where the contribution would be with $\tau$ near the top of its interval, around 0.8.
 
 ## Supported models
 - Random-effects models of the form `rma.mv(yi, V, mods = ~ B + C + ... - 1, random = ~ comp | study, rho = 1/2)`, with the default `struct = "CS"`, and the corresponding fixed-effect model without `random`.

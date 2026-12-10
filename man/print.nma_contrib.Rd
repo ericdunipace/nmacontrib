@@ -24,10 +24,10 @@
 
 \item{...}{Passed to \code{\link[base:print]{base::print()}} for \code{print()}, otherwise must be empty.}
 
-\item{value}{\code{"estimate"}, \code{"lower"} or \code{"upper"}.}
+\item{value}{\code{"estimate"}, \code{"lower"}, or \code{"upper"}.}
 }
 \value{
-\code{print()} returns \code{x} invisibly, \code{format()} a character matrix and
+\code{print()} returns \code{x} invisibly, \code{format()} a character matrix, and
 \code{as.matrix()} a numeric matrix.
 }
 \description{

@@ -3,7 +3,7 @@
 #' Calculates a confidence interval for the heterogeneity standard deviation
 #' using the residual Q statistic. Study standard errors are treated as known.
 #'
-#' @param x A netmeta fit or a numeric outcome vector.
+#' @param x A `netmeta` fit or a numeric outcome vector.
 #' @param design Design matrix, possibly including covariates.
 #' @param weights Function of `tau`, the heterogeneity standard deviation,
 #'   returning a weight vector or precision matrix.

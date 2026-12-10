@@ -31,7 +31,7 @@
 #' @returns A matrix of class `nma_contrib` with one row per comparison and one
 #'   column per edge or study. With `interval = TRUE`, a data frame of class
 #'   `nma_contrib_interval` with columns `comparison`, `source`, `estimate`,
-#'   `lower` and `upper`. See [print.nma_contrib()] for ways to view it.
+#'   `lower`, and `upper`. See [print.nma_contrib()] for ways to view it.
 #' @section Intervals:
 #' For the built-in models the intervals only reflect uncertainty in `tau`,
 #' with the study standard errors treated as known. For `netmeta` and `rma.mv`

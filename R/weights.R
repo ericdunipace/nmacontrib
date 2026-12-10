@@ -31,7 +31,7 @@
 #' @param study Study labels for the rows of `X`.
 #' @param tau Heterogeneity standard deviation.
 #'
-#' @returns A list with `X`, `weights` and `study`, with one row for each pair
+#' @returns A list with `X`, `weights`, and `study`, with one row for each pair
 #'   of treatments in each study. The rows are grouped by study, so they don't
 #'   line up with the rows of the input.
 #'

@@ -18,7 +18,7 @@ studies. Can be a vector of variances if every study has one row.}
 \item{tau}{Heterogeneity standard deviation.}
 }
 \value{
-A list with \code{X}, \code{weights} and \code{study}, with one row for each pair
+A list with \code{X}, \code{weights}, and \code{study}, with one row for each pair
 of treatments in each study. The rows are grouped by study, so they don't
 line up with the rows of the input.
 }

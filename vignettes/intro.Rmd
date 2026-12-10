@@ -18,7 +18,7 @@ knitr::opts_chunk$set(
 )
 ```
 
-The package `nmacontrib` calculates contribution matrices from network meta-analysis (NMA) fits, along with uncertainty coming from the heterogeneity parameter $\tau$. Here we go through the main functions using a `netmeta` fit. They work the same way for fits from `multinma`, `gemtc` and `metafor`, and each of those has its own vignette on fitting the model and what is different about it:
+The package `nmacontrib` calculates contribution matrices from network meta-analysis (NMA) fits, along with uncertainty coming from the heterogeneity parameter $\tau$. Here we go through the main functions using a `netmeta` fit. They work the same way for fits from `multinma`, `gemtc`, and `metafor`, and each of those has its own vignette on fitting the model and what is different about it:
 
 - `vignette("netmeta")`
 - `vignette("multinma")`
@@ -28,7 +28,7 @@ The package `nmacontrib` calculates contribution matrices from network meta-anal
 To learn how you can extend the method for your own package, see `vignette("extending")`.
 
 ## What a contribution matrix is
-Contribution matrices are a somewhat poorly defined concept because contribution can mean various things---the weights that give you the parameter estimates, the contribution of the study to the Fisher information. However, in many Frequentist analyses, the contribution is assessed in terms of the *hat* matrix, that is the matrix that generates predictions given outcome data, $y$.
+Contribution matrices are a somewhat poorly defined concept because contribution can mean various things---the weights that give you the parameter estimates, the contribution of the study to the Fisher information. However, in many frequentist analyses, the contribution is assessed in terms of the *hat* matrix, that is the matrix that generates predictions given outcome data, $y$.
 
 ### From linear regression to NMA
 In linear regression (OLS) with design variables $X$, observations we desire predictions for $B$, and outcome $y$, the hat matrix is typically

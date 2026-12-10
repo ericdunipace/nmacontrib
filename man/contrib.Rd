@@ -48,7 +48,7 @@ Defaults to 500 for posterior draws and 50 for a grid.}
 A matrix of class \code{nma_contrib} with one row per comparison and one
 column per edge or study. With \code{interval = TRUE}, a data frame of class
 \code{nma_contrib_interval} with columns \code{comparison}, \code{source}, \code{estimate},
-\code{lower} and \code{upper}. See \code{\link[=print.nma_contrib]{print.nma_contrib()}} for ways to view it.
+\code{lower}, and \code{upper}. See \code{\link[=print.nma_contrib]{print.nma_contrib()}} for ways to view it.
 }
 \description{
 Calculate how much each direct comparison, or each study, contributes to
