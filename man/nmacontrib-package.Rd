@@ -6,7 +6,15 @@
 \alias{nmacontrib-package}
 \title{nmacontrib: Random-Walk Evidence Contributions for Network Meta-Analysis}
 \description{
-Calculates random-walk evidence contributions and hat matrices for network meta-analysis models, including 'netmeta', 'multinma', 'gemtc', and 'metafor' fits, with optional uncertainty intervals over heterogeneity.
+Calculates random-walk evidence contributions (Davies et al., 2022 \doi{10.1002/sim.9346}; Rücker, 2012 \doi{10.1002/jrsm.1058}) and hat matrices for network meta-analysis models, including 'netmeta', 'multinma', 'gemtc', and 'metafor' fits, with optional uncertainty intervals over heterogeneity.
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/ericdunipace/nmacontrib}
+  \item Report bugs at \url{https://github.com/ericdunipace/nmacontrib/issues}
+}
+
 }
 \author{
 \strong{Maintainer}: Eric Dunipace \email{edunipace@post.harvard.edu}

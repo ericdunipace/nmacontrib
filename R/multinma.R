@@ -88,6 +88,8 @@ stan_nma_data <- function(x) {
 }
 
 tau_draws <- function(x) {
-  need_package("multinma")
+  if (is.null(utils::getS3method("as.array", class(x)[1], optional = TRUE))) {
+    need_package("multinma")
+  }
   as.numeric(as.array(x, pars = "tau"))
 }

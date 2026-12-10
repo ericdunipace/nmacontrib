@@ -16,6 +16,7 @@ knitr::opts_chunk$set(
 # nmacontrib
 
 <!-- badges: start -->
+[![R-CMD-check](https://github.com/ericdunipace/nmacontrib/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/ericdunipace/nmacontrib/actions/workflows/R-CMD-check.yaml)
 <!-- badges: end -->
 
 `nmacontrib` calculates random-walk evidence contributions (Davies et al., 2022)
