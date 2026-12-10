@@ -54,7 +54,7 @@ data("parkinsons_nma")
 
 We fit a random-effects model with `netmeta`, with placebo as the reference treatment [@netmeta]. See `vignette("netmeta")` for details on this step.
 
-```{r fit, message = FALSE}
+```{r fit, message = FALSE, eval = requireNamespace("netmeta", quietly = TRUE)}
 library(netmeta)
 
 contrasts <- meta::pairwise(
@@ -67,7 +67,7 @@ nma <- netmeta(contrasts, reference.group = "Placebo")
 ## Contributions by edge
 A natural first place to start for contribution matrices is at the edge level. This is the level on which networks are typically constructed and the level at which the contribution concepts were first described.
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 cm <- contrib(nma)
 cm[, 1:3]
 rowSums(cm)
@@ -78,7 +78,7 @@ We only show the first 3 columns here. All the entries are between 0 and 1 and e
 ## Contributions by study
 A natural companion to contributions by edge are contributions by study. When looking at the quality of an NMA, we often want to know which studies are going into an estimate as well.
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 cm_by_study <- contrib(nma, by = "study")
 cm_by_study
 ```
@@ -88,14 +88,14 @@ Again, entries sum to 1 across rows.
 ## Uncertainty from heterogeneity
 The main contribution of this package is the ability to get uncertainty in contribution matrices through uncertainty in $\tau$.
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 cm_uncert <- contrib(nma, interval = TRUE, level = 0.95)
 cm_uncert
 ```
 
 `cm_uncert` is stored as a data frame with one row for each comparison and source, which `as.data.frame()` will give you. `as.matrix()` turns it back into a comparison by source matrix of the point estimates (or the `"lower"` or `"upper"` limits), and `format()` gives the printed table as a character matrix, which is useful when we only want to show a few columns:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 head(as.data.frame(cm_uncert))
 as.matrix(cm_uncert)[, 1:2]
 as.matrix(cm_uncert, "upper")[, 1:2]
@@ -104,7 +104,7 @@ format(cm_uncert)[, 1:2]
 
 We can also plot our contribution matrices:
 
-```{r, eval = has_netmeta && requireNamespace("ggplot2", quietly = TRUE)}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE) && requireNamespace("ggplot2", quietly = TRUE)}
 plot(cm)
 plot(cm_uncert)
 ```
@@ -114,44 +114,44 @@ Where the interval for $\tau$ comes from depends on the package used to fit the 
 ## Focusing on certain comparisons
 If we are not interested in the full contribution matrix, we can instead focus on specific comparisons by giving `comparisons` a character vector of `"from:to"` labels. `contrast_matrix()` can also build these as a contrast matrix. Say we are only interested in the Cabergoline-Placebo and Pramipexole-Placebo comparisons:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 comps <- c("Placebo:Cabergoline", "Placebo:Pramipexole")
 ```
 
 This works with all of the options above. By edge:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 contrib(nma, comparisons = comps)[, 1:3]
 ```
 
 by study:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 contrib(nma, comparisons = comps, by = "study")[, 1:3]
 ```
 
 or by edge with uncertainty:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 format(contrib(nma, comparisons = comps, interval = TRUE))[, 1:3]
 ```
 
 ## The hat matrix
 The contributions are calculated from the hat matrix, which maps the direct estimates to the network estimates. We can get it with `hat_matrix()`, again just for `comps` so it is smaller.
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 H <- hat_matrix(nma, comparisons = comps)
 ```
 
 These are the raw weights, before they get turned into contributions:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 H[1, ]
 ```
 
 If we leave out `comparisons`, the diagonal of the hat matrix gives the leverage of each row of the pairwise data, i.e. each study comparison:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 diag(hat_matrix(nma))
 ```
 

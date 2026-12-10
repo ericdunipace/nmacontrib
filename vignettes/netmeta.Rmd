@@ -8,7 +8,7 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r, include = FALSE}
+```{r, include = FALSE, eval = requireNamespace("netmeta", quietly = TRUE)}
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
@@ -24,7 +24,7 @@ The `netmeta` package offers a frequentist method for calculating estimates for 
 
 The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information.
 
-```{r setup, message = FALSE}
+```{r setup, message = FALSE, eval = requireNamespace("netmeta", quietly = TRUE)}
 library(nmacontrib)
 library(netmeta)
 
@@ -43,20 +43,20 @@ nma
 
 The contributions use the random effects weights at the estimated $\tau$:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 contrib(nma)[, 1:3]
 ```
 
 ## Where the uncertainty in $\tau$ comes from
 For `netmeta` fits, `contrib(interval = TRUE)` uses a Q-profile confidence interval for $\tau$ [@viechtbauer2007]. Like most of these methods, it treats the study standard errors as known. We can get the interval itself with `q_profile()`:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 q_profile(nma, level = 0.95)
 ```
 
 We then calculate the contributions on a grid of `n_draws` values of $\tau$ across this interval (50 by default), plus the estimate of $\tau$, and report the range. This is an approximation to joint confidence bounds. Since we only look at the grid points we could miss extremes in between, so increasing `n_draws` will help if that is a concern.
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 format(contrib(nma, interval = TRUE, n_draws = 100))[, 1:3]
 ```
 
@@ -71,7 +71,7 @@ Here $\tau$ is estimated as 0, so the point estimates are the common effect cont
 ### Contributions
 At the estimated $\tau$, our contributions match those from `netmeta::netcontrib(method = "randomwalk")` [@davies2022]:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 cm <- contrib(nma)
 nc <- netmeta::netcontrib(nma, method = "randomwalk")$random
 # netmeta orders the columns differently, so match them by name
@@ -81,7 +81,7 @@ all.equal(unclass(cm), nc[rownames(cm), colnames(cm)], check.attributes = FALSE)
 ### Hat matrix
 If we multiply the direct estimates by the hat matrix we should get back `netmeta`'s network estimates. We check this for two comparisons:
 
-```{r}
+```{r, eval = requireNamespace("netmeta", quietly = TRUE)}
 comps <- rbind(
   c("Placebo", "Cabergoline"),
   c("Placebo", "Pramipexole")

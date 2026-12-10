@@ -24,7 +24,7 @@ You can also fit frequentist NMA models as multivariate meta-regressions with `m
 
 The example comes from @franchini2012 and involves a network meta-analysis of Parkinson's treatments. See `?parkinsons_nma` for more information. Our data are arm-level, so first we build the contrasts and their covariance matrix `V`. Each treatment gets a dummy column, coded `-1` for the baseline and `+1` for the other arm.
 
-```{r setup, message = FALSE}
+```{r setup, message = FALSE, eval = requireNamespace("metafor", quietly = TRUE)}
 library(nmacontrib)
 library(metafor)
 
@@ -59,7 +59,7 @@ dat
 ## Fitting a `metafor` model
 The model has a coefficient for each treatment except the reference (here placebo) and no intercept. The random term `~ comp | study` with `rho = 1/2` gives the usual random effects NMA model, where every comparison has the same heterogeneity variance $\tau^2$.
 
-```{r fit}
+```{r fit, eval = requireNamespace("metafor", quietly = TRUE)}
 fit <- rma.mv(
   yi, V,
   mods = ~ Bromocriptine + Cabergoline + Pramipexole + Ropinirole - 1,
@@ -71,20 +71,20 @@ fit
 
 The contributions use the weights at the estimated $\tau$. Since `rma.mv()` leaves the reference treatment out of the model matrix, it shows up as `"reference"` in the labels:
 
-```{r}
+```{r, eval = requireNamespace("metafor", quietly = TRUE)}
 contrib(fit)[, 1:3]
 ```
 
 ## Where the uncertainty in $\tau$ comes from
 For `rma.mv()` fits, `contrib(interval = TRUE)` uses the profile likelihood confidence interval for $\tau$ from `metafor`:
 
-```{r}
+```{r, eval = requireNamespace("metafor", quietly = TRUE)}
 confint(fit, tau2 = 1)
 ```
 
 Here the REML estimate of $\tau$ is 0, right at the boundary, but the interval goes up to about 0.8. Like with `netmeta`, we calculate the contributions on a grid of `n_draws` values across this interval (50 by default), plus the estimate of $\tau$, and report the range. Again, this approximates joint confidence bounds and could miss extremes between the grid points.
 
-```{r}
+```{r, eval = requireNamespace("metafor", quietly = TRUE)}
 format(contrib(fit, interval = TRUE))[, 1:3]
 ```
 
@@ -99,7 +99,7 @@ Because $\tau$ is estimated as 0, the point estimates are the fixed effect contr
 ## Comparison with `netmeta`
 At the same $\tau$, this is the same model that `netmeta` fits, so the contributions should match. We refit with `netmeta` using the `metafor` estimate of $\tau$. The labels are different ("reference" for placebo, and the treatments can be in a different order within a comparison), so we put both into the same form before comparing.
 
-```{r, message = FALSE, eval = has_metafor && requireNamespace("netmeta", quietly = TRUE) && requireNamespace("meta", quietly = TRUE)}
+```{r, message = FALSE, eval = requireNamespace("metafor", quietly = TRUE) && requireNamespace("netmeta", quietly = TRUE)}
 library(netmeta)
 
 contrasts <- meta::pairwise(

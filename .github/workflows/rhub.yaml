@@ -58,8 +58,12 @@ jobs:
     # itself needs. Every use of a Suggests package is guarded, and the full
     # Suggests set is covered by R-CMD-check.yaml. run-check passes
     # --as-cran, which would otherwise error on the missing Suggests.
+    # The vignettes switch off evaluation in a setup chunk, which the
+    # tangled .R files do not see; as on CRAN's noSuggests check, skip
+    # re-running vignette code when the vignettes were just rebuilt.
     env:
       _R_CHECK_FORCE_SUGGESTS_: false
+      _R_CHECK_VIGNETTES_SKIP_RUN_MAYBE_: true
 
     steps:
       - uses: r-hub/actions/checkout@v1
