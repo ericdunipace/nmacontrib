@@ -10,3 +10,4 @@
 ^vignettes/_scratch-.*$
 ^Rplots\.pdf$
 ^\.github$
+^cran-comments\.md$

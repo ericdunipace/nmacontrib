@@ -6,6 +6,8 @@
 <!-- badges: start -->
 
 [![R-CMD-check](https://github.com/ericdunipace/nmacontrib/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/ericdunipace/nmacontrib/actions/workflows/R-CMD-check.yaml)
+[![CRAN
+status](https://www.r-pkg.org/badges/version/nmacontrib)](https://CRAN.R-project.org/package=nmacontrib)
 <!-- badges: end -->
 
 `nmacontrib` calculates random-walk evidence contributions (Davies et

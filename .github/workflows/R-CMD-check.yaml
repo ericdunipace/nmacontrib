@@ -62,3 +62,57 @@ jobs:
         with:
           upload-snapshots: true
           build_args: 'c("--no-manual","--compact-vignettes=gs+qpdf")'
+
+      # Write a cran-comments style summary (with platform info) to the job
+      # summary page and the log, even when the check fails.
+      - name: Check results summary
+        if: always()
+        shell: Rscript {0}
+        run: |
+          log <- Sys.glob("check/*.Rcheck/00check.log")
+          if (length(log) == 0) {
+            cat("No check log found; the check did not run.\n")
+            quit(save = "no")
+          }
+          res <- suppressWarnings(rcmdcheck::parse_check(log[1]))
+          desc <- read.dcf("DESCRIPTION", fields = c("Package", "Version"))
+
+          rule <- function(left, right = "") {
+            n <- max(4, 80 - nchar(left) - nchar(right) - 9)
+            paste0("── ", left, " ", strrep("─", n), " ", right, " ────")
+          }
+          count <- function(x, what) {
+            n <- length(x)
+            paste0(n, " ", what, if (n != 1) "s", if (n == 0) " ✔" else " ✖")
+          }
+          issues <- c(res$errors, res$warnings, res$notes)
+          # parse_check() escapes non-ASCII bytes as "<e2><80><98>"; undo that.
+          unescape <- function(x) {
+            m <- gregexpr("(<[0-9a-f]{2}>)+", x)
+            regmatches(x, m) <- lapply(regmatches(x, m), function(hits) {
+              vapply(hits, function(h) {
+                hex <- regmatches(h, gregexpr("[0-9a-f]{2}", h))[[1]]
+                out <- rawToChar(as.raw(strtoi(hex, 16L)))
+                Encoding(out) <- "UTF-8"
+                out
+              }, "")
+            })
+            x
+          }
+          issues <- unescape(issues)
+          issues <- if (length(issues))
+            c("", paste0("❯ ", gsub("\n", "\n  ", trimws(issues))))
+
+          out <- c(
+            rule("R CMD check results", paste(desc[1, "Package"], desc[1, "Version"])),
+            paste("OS:", utils::sessionInfo()$running),
+            paste("Platform:", R.version$platform),
+            paste("R:", R.version.string),
+            "",
+            paste(count(res$errors, "error"), count(res$warnings, "warning"),
+                  count(res$notes, "note"), sep = " | "),
+            issues
+          )
+          cat(out, sep = "\n")
+          cat("```text", out, "```", sep = "\n",
+              file = Sys.getenv("GITHUB_STEP_SUMMARY"), append = TRUE)
