@@ -79,15 +79,15 @@
 #' contrib(x, w)
 #'
 #' @examplesIf requireNamespace("netmeta", quietly = TRUE) && requireNamespace("meta", quietly = TRUE)
+#' \donttest{
 #' contrasts <- meta::pairwise(
 #'   treat = treatment, mean = mean, sd = sd, n = n,
 #'   studlab = study, data = parkinsons_nma, sm = "MD"
 #' )
 #' fit <- netmeta::netmeta(contrasts)
-#' \donttest{
-#'   contrib(fit)
-#'   contrib(fit, by = "study")
-#'   contrib(fit, interval = TRUE)
+#'  contrib(fit)
+#'  contrib(fit, by = "study")
+#'  contrib(fit, interval = TRUE)
 #' }
 contrib <- function(x, ...) {
   UseMethod("contrib")
