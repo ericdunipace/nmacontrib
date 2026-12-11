@@ -84,9 +84,11 @@
 #'   studlab = study, data = parkinsons_nma, sm = "MD"
 #' )
 #' fit <- netmeta::netmeta(contrasts)
-#' contrib(fit)
-#' contrib(fit, by = "study")
-#' contrib(fit, interval = TRUE)
+#' \donttest{
+#'   contrib(fit)
+#'   contrib(fit, by = "study")
+#'   contrib(fit, interval = TRUE)
+#' }
 contrib <- function(x, ...) {
   UseMethod("contrib")
 }
